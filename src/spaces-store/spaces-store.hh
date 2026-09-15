@@ -49,13 +49,6 @@ struct FlexiApiConfig {
 
 class SpacesStore {
 public:
-	struct Bearer {
-		flexisip::Bearer::BearerParams params{};
-		flexisip::Bearer::KeyStoreParams keyStoreParams{};
-
-		bool operator==(const flexiapi::Bearer& other) const;
-	};
-
 	struct Realm {
 		Realm() = default;
 		explicit Realm(const flexiapi::Realm& realm);
@@ -63,7 +56,7 @@ public:
 		bool operator==(const flexiapi::Realm& other) const;
 
 		std::string realm{};
-		std::optional<Bearer> bearer{std::nullopt};
+		std::optional<bearer::Params> bearer{std::nullopt};
 	};
 
 	struct Space {
@@ -111,7 +104,7 @@ public:
 		return !mSpaces.empty();
 	}
 
-	std::vector<std::pair<std::vector<std::string>, const Bearer>> getBearerParams() const;
+	std::vector<std::pair<std::vector<std::string>, const bearer::Params>> getBearerParams() const;
 
 private:
 	SpacesStore(const std::shared_ptr<sofiasip::SuRoot>& root) : mRoot(root) {}

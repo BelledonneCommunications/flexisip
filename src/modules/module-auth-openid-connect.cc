@@ -167,16 +167,14 @@ void ModuleAuthOpenIDConnect::onLoad(const GenericStruct* mc) {
 		LOGE << "No Bearer settings available: this should not happen";
 		throw BadConfiguration{"missing " + this->mLogPrefix + " Bearer configuration"};
 	}
+	const bearer::RefreshDelays refreshDelays{
+	    .wellKnownRefreshDelay = mc->get<ConfigDuration<chrono::minutes>>("well-known-refresh-delay")->read(),
+	    .jwksRefreshDelay = mc->get<ConfigDuration<chrono::minutes>>("jwks-refresh-delay")->read(),
+	    .wellKnownRetryDelay = mc->get<ConfigDuration<chrono::milliseconds>>("well-known-retry-delay")->read(),
+	};
 
 	for (const auto& [domains, bearer] : params) {
-		const Bearer::KeyStoreParams keyStoreParams{
-		    .keyType = bearer.keyStoreParams.keyType,
-		    .keyPath = bearer.keyStoreParams.keyPath,
-		    .wellKnownRefreshDelay = mc->get<ConfigDuration<chrono::minutes>>("well-known-refresh-delay")->read(),
-		    .jwksRefreshDelay = mc->get<ConfigDuration<chrono::minutes>>("jwks-refresh-delay")->read(),
-		    .wellKnownRetryDelay = mc->get<ConfigDuration<chrono::milliseconds>>("well-known-retry-delay")->read(),
-		};
-		mAuthSchemes.push_back(make_shared<Bearer>(getAgent()->getRoot(), bearer.params, keyStoreParams));
+		mAuthSchemes.push_back(make_shared<bearer::BearerAuth>(getAgent()->getRoot(), bearer, refreshDelays));
 
 		for (const auto& domain : domains) {
 			mDomainAuthSchemes[domain] = mAuthSchemes.back();
@@ -247,7 +245,7 @@ unique_ptr<RequestSipEvent> ModuleAuthOpenIDConnect::onRequest(unique_ptr<Reques
 	return std::move(ev);
 }
 
-std::shared_ptr<Bearer> ModuleAuthOpenIDConnect::getAuthScheme(const std::string& domain) const {
+std::shared_ptr<bearer::BearerAuth> ModuleAuthOpenIDConnect::getAuthScheme(const std::string& domain) const {
 	const auto authSchemeIt = mDomainAuthSchemes.find(domain);
 	if (authSchemeIt == mDomainAuthSchemes.end()) {
 		return nullptr;

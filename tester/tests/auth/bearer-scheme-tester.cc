@@ -40,23 +40,14 @@ using namespace std;
 
 namespace {
 
-const Bearer::BearerParams kParams{
-    .issuer = sofiasip::Url("https://example.org/realms/EXAMPLE"),
+const bearer::Params kParams{
+    .issuer = HttpUrl("https://example.org/realms/EXAMPLE"),
     .realm = "totoRealm",
     .audience = "testAuthz",
     .idClaimer = "sip-id",
+    .keyType = bearer::PubKeyType::file,
+    .key = "",
 };
-
-struct SuiteScope {
-	TmpDir dir;
-	filesystem::path rsaPubKey;
-	const Bearer::KeyStoreParams kKeyStoreParams{
-	    .keyType = Bearer::PubKeyType::file,
-	    .keyPath = rsaPubKey,
-	};
-};
-
-auto sSuiteScope = std::optional<SuiteScope>();
 
 jwt::jwt_object generateValidJwtObject() {
 	jwt::jwt_object obj{jwt::params::algorithm("RS256"), jwt::params::secret(kRsaPrivKey)};
@@ -75,7 +66,9 @@ auto check(const msg_param_t data, std::function<void(RequestSipEvent::AuthResul
 	msg_auth_t msg{};
 	msg.au_scheme = "Bearer";
 	msg.au_params = msgData;
-	Bearer bearerScheme(std::make_shared<sofiasip::SuRoot>(), kParams, sSuiteScope->kKeyStoreParams);
+	auto params = kParams;
+	params.key = kRsaPubKey;
+	bearer::BearerAuth bearerScheme(std::make_shared<sofiasip::SuRoot>(), params, {});
 	return bearerScheme.check(&msg, std::move(onResult));
 }
 
@@ -92,7 +85,9 @@ void invalidMsgFormat() {
 		msg_auth_t msg{};
 		msg.au_scheme = "Bearer";
 		msg.au_params = nullptr;
-		Bearer bearerScheme(std::make_shared<sofiasip::SuRoot>(), kParams, sSuiteScope->kKeyStoreParams);
+		auto params = kParams;
+		params.key = kRsaPubKey;
+		bearer::BearerAuth bearerScheme(std::make_shared<sofiasip::SuRoot>(), params, {});
 		BC_ASSERT(bearerScheme.check(&msg, onResult) == AuthScheme::State::Inapplicable);
 	}
 	BC_ASSERT(check("", onResult) == AuthScheme::State::Inapplicable);
@@ -302,19 +297,19 @@ void bearerAuthWithWellknown() {
 	httpSvr.addPage("/TEST/.well-known/openid-configuration", wellknownBody.dump());
 
 	// create BearerScheme with default well-known behavior
-	const Bearer::BearerParams params{
-	    .issuer = sofiasip::Url(issuer),
+	const bearer::Params params{
+	    .issuer = HttpUrl(issuer),
 	    .realm = realm,
 	    .idClaimer = "sip-identity",
+	    .keyType = bearer::PubKeyType::wellKnown,
+	    .key = "",
 	};
-	const Bearer::KeyStoreParams keyStoreParams{
-	    .keyType = Bearer::PubKeyType::wellKnown,
-	    .keyPath = "",
+	const bearer::RefreshDelays refresh{
 	    .wellKnownRefreshDelay = 2s,
 	    .jwksRefreshDelay = 1s,
 	};
 
-	Bearer bearerScheme(root, params, keyStoreParams);
+	bearer::BearerAuth bearerScheme(root, params, refresh);
 
 	// generate a valid and an invalid token
 	// expect state to be pending, while key store is still empty
@@ -391,19 +386,19 @@ void bearerAuthWithExpiredCert() {
 	httpSvr.addPage("/TEST/.well-known/openid-configuration", wellknownBody.dump());
 
 	// create BearerScheme with default well-known behavior
-	const Bearer::BearerParams params{
-	    .issuer = sofiasip::Url(issuer),
+	const bearer::Params params{
+	    .issuer = HttpUrl(issuer),
 	    .realm = realm,
 	    .idClaimer = "sip-identity",
+	    .keyType = bearer::PubKeyType::wellKnown,
+	    .key = "",
 	};
-	const Bearer::KeyStoreParams keyStoreParams{
-	    .keyType = Bearer::PubKeyType::wellKnown,
-	    .keyPath = "",
+	const bearer::RefreshDelays refreshDelays{
 	    .wellKnownRefreshDelay = 2s,
 	    .jwksRefreshDelay = 1s,
 	};
 
-	Bearer bearerScheme(root, params, keyStoreParams);
+	bearer::BearerAuth bearerScheme(root, params, refreshDelays);
 
 	// generate a token signed with the private key matching the expired
 	// certificate: if the key were accepted, verification would succeed,
@@ -461,20 +456,5 @@ const TestSuite kSuite = {
         CLASSY_TEST(bearerAuthWithWellknown),
         CLASSY_TEST(bearerAuthWithExpiredCert),
     },
-    Hooks()
-        .beforeSuite([]() {
-	        auto dir = TmpDir(kSuite.getName());
-	        auto rsaPubKeyPath = dir.path() / "keyFile";
-	        ofstream(rsaPubKeyPath) << kRsaPubKey;
-	        sSuiteScope.emplace(SuiteScope{
-	            .dir = std::move(dir),
-	            .rsaPubKey = std::move(rsaPubKeyPath),
-	        });
-	        return 0;
-        })
-        .afterSuite([]() {
-	        sSuiteScope.reset();
-	        return 0;
-        }),
 };
 } // namespace

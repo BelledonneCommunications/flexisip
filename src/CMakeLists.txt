@@ -28,6 +28,7 @@ add_library(flexisip
 	agent.cc agent.hh
 	agent-startlogwriter.cc
 	git-version.cc
+	auth/bearer-param.hh
 	auth/auth-challenger.cc auth/auth-challenger.hh
 	auth/auth-scheme.hh
 	auth/db/authdb-file.cc
@@ -36,6 +37,7 @@ add_library(flexisip
 	auth/flexisip-auth-module.cc auth/flexisip-auth-module.hh
 	auth/nonce-store.cc
 	auth/preferred-identity.hh
+	auth/pub-key-type.hh
 	auth/realm-extractor.hh
 	callcontext-mediarelay.cc callcontext-mediarelay.hh
 	callstore.cc callstore.hh

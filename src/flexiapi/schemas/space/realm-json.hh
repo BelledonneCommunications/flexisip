@@ -23,15 +23,17 @@
 #include "auth/bearer-auth.hh"
 #include "realm.hh"
 
-namespace flexisip {
+namespace flexisip::bearer {
 
-NLOHMANN_JSON_SERIALIZE_ENUM(Bearer::PubKeyType,
+NLOHMANN_JSON_SERIALIZE_ENUM(PubKeyType,
                              {
-                                 {Bearer::PubKeyType::file, "file"},
-                                 {Bearer::PubKeyType::wellKnown, "well-known"},
+                                 {PubKeyType::file, "file"},
+                                 {PubKeyType::wellKnown, "well-known"},
                              })
 
-namespace flexiapi {
+}
+
+namespace flexisip::flexiapi {
 
 void from_json(const nlohmann ::json& nlohmann_json_j, Bearer& nlohmann_json_t);
 
@@ -47,6 +49,4 @@ void from_json(const nlohmann ::json& nlohmann_json_j, Realm& nlohmann_json_t);
  */
 void verifyRealmSchemaIntegrity(const nlohmann::json& config);
 
-} // namespace flexiapi
-
-} // namespace flexisip
+} // namespace flexisip::flexiapi

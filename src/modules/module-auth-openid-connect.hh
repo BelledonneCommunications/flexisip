@@ -48,12 +48,12 @@ private:
 
 	std::unique_ptr<RequestSipEvent> onRequest(std::unique_ptr<RequestSipEvent>&& ev) override;
 
-	std::shared_ptr<Bearer> getAuthScheme(const std::string& domain) const;
+	std::shared_ptr<bearer::BearerAuth> getAuthScheme(const std::string& domain) const;
 
 	std::unordered_map<RequestSipEvent*, std::unique_ptr<RequestSipEvent>> mSuspendedEvents;
-	std::vector<std::shared_ptr<Bearer>> mAuthSchemes{};
+	std::vector<std::shared_ptr<bearer::BearerAuth>> mAuthSchemes{};
 	// Association: domain name --> Bearer.
-	std::unordered_map<std::string, std::weak_ptr<Bearer>> mDomainAuthSchemes{};
+	std::unordered_map<std::string, std::weak_ptr<bearer::BearerAuth>> mDomainAuthSchemes{};
 };
 
 } // namespace flexisip

@@ -28,10 +28,10 @@
 namespace flexisip::flexiapi {
 
 struct Bearer {
-	sofiasip::Url authz_server{};
+	HttpUrl authz_server{};
 	std::string audience{};
 	std::string sip_id_claim{};
-	std::optional<flexisip::Bearer::PubKeyType> public_key_type{flexisip::Bearer::PubKeyType::wellKnown};
+	std::optional<bearer::PubKeyType> public_key_type{bearer::PubKeyType::wellKnown};
 	std::optional<std::filesystem::path> public_key_location{std::nullopt};
 };
 

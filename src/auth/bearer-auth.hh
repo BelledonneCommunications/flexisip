@@ -27,39 +27,20 @@
 #include <openssl/asn1.h>
 
 #include "auth/auth-scheme.hh"
+#include "bearer-param.hh"
 #include "flexisip/sofia-wrapper/auth-status.hh"
 #include "flexisip/sofia-wrapper/su-root.hh"
-#include "flexisip/sofia-wrapper/url.hh"
+#include "flexisip/utils/http-url.hh"
 #include "flexisip/utils/stl-backports.hh"
 #include "utils/transport/http/http1-client.hh"
 
-namespace flexisip {
+namespace flexisip::bearer {
 
 /**
  * Class that implements the bearer scheme.
  **/
-class Bearer : public AuthScheme {
+class BearerAuth : public AuthScheme {
 public:
-	enum class PubKeyType {
-		file,
-		wellKnown,
-	};
-
-	struct BearerParams {
-		sofiasip::Url issuer;
-		std::string realm;
-		std::string audience;
-		std::list<std::string> scope;
-		std::string idClaimer;
-	};
-	struct KeyStoreParams {
-		PubKeyType keyType;
-		std::string keyPath;
-		std::chrono::milliseconds wellKnownRefreshDelay;
-		std::chrono::milliseconds jwksRefreshDelay;
-		std::chrono::milliseconds wellKnownRetryDelay;
-	};
-
 	struct KeyInfo {
 		std::string key;
 		std::string algo;
@@ -68,9 +49,8 @@ public:
 		std::chrono::sys_seconds notAfter{};
 	};
 
-	Bearer(const std::shared_ptr<sofiasip::SuRoot>& root,
-	       const BearerParams& params,
-	       const KeyStoreParams& keyStoreParams);
+	BearerAuth(const std::shared_ptr<sofiasip::SuRoot>& root, const Params& params, const RefreshDelays& refresh);
+
 	std::string schemeType() const override;
 	void challenge(AuthStatus& as, const auth_challenger_t* ach) override;
 	/**
@@ -93,8 +73,8 @@ private:
 	public:
 		enum class KeyCache { Required, Pending, Done };
 		KeyStore(const std::shared_ptr<sofiasip::SuRoot>& root,
-		         const sofiasip::Url& issuer,
-		         const KeyStoreParams& params,
+		         const Params& params,
+		         const RefreshDelays& refresh,
 		         std::function<void()>&& refreshCallback);
 		void askForJWKS();
 		KeyInfo getPubKey(const std::string& kid) const;
@@ -109,7 +89,7 @@ private:
 		KeyCache mKeyCacheUpdate{KeyCache::Required};
 		PubKeyType mKeyType;
 		std::unordered_map<std::string, KeyInfo> mPubKeys;
-		sofiasip::Url mIssuer;
+		HttpUrl mIssuer;
 		std::string mWellKnownUrl;
 		std::string mKeyPath;
 		Http1Client mHttpClient;
@@ -125,11 +105,11 @@ private:
 		stl_backports::move_only_function<void(ChallengeResult&&)> callback;
 	};
 
-	BearerParams mParams;
+	Params mParams;
 	std::list<PendingToken> mPendingTokens;
 	// Ensure a result status is done in 30s maximum even if Authz server is unresponding.
 	std::chrono::milliseconds mMaxPendingDuration{30000};
 	sofiasip::Timer mPendingTokensTimer;
 	KeyStore mKeyStore;
 };
-} // namespace flexisip
+} // namespace flexisip::bearer

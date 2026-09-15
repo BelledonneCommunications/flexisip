@@ -88,6 +88,31 @@ RestClient createRestClientForSpace(const std::shared_ptr<Http2Client>& http2Cli
 
 	return {http2Client, httpHeaders, !pathPrefix.empty() ? "/" + pathPrefix : ""};
 }
+
+string loadPemKey(string_view pubKeyFile) {
+	struct FileDeleter {
+		void operator()(FILE* f) const {
+			fclose(f);
+		}
+	};
+	unique_ptr<FILE, FileDeleter> fp{fopen(pubKeyFile.data(), "r")};
+	if (!fp) {
+		throw BadConfiguration{"failed to open file '"s + pubKeyFile.data() + "'"};
+	}
+
+	unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> pubKey{PEM_read_PUBKEY(fp.get(), nullptr, nullptr, nullptr),
+	                                                      EVP_PKEY_free};
+	BIOUniquePtr outbio{BIO_new(BIO_s_mem())};
+
+	if (!PEM_write_bio_PUBKEY(outbio.get(), pubKey.get())) {
+		throw BadConfiguration{"error loading public key in PEM format"};
+	}
+
+	char* buf{};
+	const auto size = BIO_get_mem_data(outbio.get(), &buf);
+	return {buf, static_cast<size_t>(size)};
+}
+
 } // namespace
 
 namespace legacy {
@@ -129,12 +154,12 @@ std::shared_ptr<SpacesStore::Realm> makeRealm(const std::shared_ptr<ConfigManage
 	checkBearerConfigConflict(cfg);
 
 	const auto getPubKeyType = [](string_view pubKeyType) {
-		if (pubKeyType == "file") return Bearer::PubKeyType::file;
+		if (pubKeyType == "file") return bearer::PubKeyType::file;
 		if (pubKeyType != "well-known")
 			throw BadConfiguration{"invalid public-key-type '"s + pubKeyType.data() +
 			                       "' in ModuleAuthOpenIDConnect configuration"};
 
-		return Bearer::PubKeyType::wellKnown;
+		return bearer::PubKeyType::wellKnown;
 	};
 
 	const auto readMandatoryString = [&mc](string_view paramName) {
@@ -151,7 +176,7 @@ std::shared_ptr<SpacesStore::Realm> makeRealm(const std::shared_ptr<ConfigManage
 		return value;
 	};
 
-	SpacesStore::Bearer bearer{};
+	bearer::Params bearer{};
 
 	const auto issuer = readMandatoryString("authorization-server");
 	try {
@@ -159,26 +184,22 @@ std::shared_ptr<SpacesStore::Realm> makeRealm(const std::shared_ptr<ConfigManage
 		if (issUrl.getSchemeType() != HttpUrl::Scheme::https) {
 			throw HttpUrlError("it must be a HTTPS url");
 		}
-		bearer.params.issuer = issUrl;
+		bearer.issuer = issUrl;
 	} catch (HttpUrlError& e) {
 		throw BadConfigurationValue{mc->get<ConfigString>("authorization-server"), e.what()};
 	}
-	bearer.params.realm = readMandatoryString("realm");
-	bearer.params.audience = readMandatoryString("audience");
-	bearer.params.idClaimer = readMandatoryString("sip-id-claim");
-	bearer.params.scope = mc->get<ConfigStringList>("scope")->read();
+	bearer.realm = readMandatoryString("realm");
+	bearer.audience = readMandatoryString("audience");
+	bearer.idClaimer = readMandatoryString("sip-id-claim");
+	bearer.scope = mc->get<ConfigStringList>("scope")->read();
 
-	bearer.keyStoreParams.keyType = getPubKeyType(mc->get<ConfigString>("public-key-type")->read());
-	if (bearer.keyStoreParams.keyType != Bearer::PubKeyType::wellKnown) {
-		bearer.keyStoreParams.keyPath = readMandatoryString("public-key-location");
+	bearer.keyType = getPubKeyType(mc->get<ConfigString>("public-key-type")->read());
+	if (bearer.keyType != bearer::PubKeyType::wellKnown) {
+		bearer.key = loadPemKey(readMandatoryString("public-key-location"));
 	}
 
-	bearer.keyStoreParams.jwksRefreshDelay = mc->get<ConfigDuration<chrono::minutes>>("jwks-refresh-delay")->read();
-	bearer.keyStoreParams.wellKnownRefreshDelay =
-	    mc->get<ConfigDuration<chrono::minutes>>("well-known-refresh-delay")->read();
-
 	auto realm = make_shared<SpacesStore::Realm>();
-	realm->realm = bearer.params.realm;
+	realm->realm = bearer.realm;
 	realm->bearer = std::move(bearer);
 
 	return realm;
@@ -226,31 +247,20 @@ makeSpacesDataManager(const std::shared_ptr<sofiasip::SuRoot>& root,
 
 } // namespace legacy
 
-bool SpacesStore::Bearer::operator==(const flexiapi::Bearer& other) const {
-	if (params.issuer.compareAll(other.authz_server) == false) return false;
-	if (params.audience != other.audience) return false;
-	if (params.idClaimer != other.sip_id_claim) return false;
-	return true;
-}
-
 SpacesStore::Realm::Realm(const flexiapi::Realm& realm) {
 	this->realm = realm.realm;
 
 	if (!realm.bearer.has_value()) return;
 
-	bearer.emplace(Bearer{
-	    .params =
-	        flexisip::Bearer::BearerParams{
-	            .issuer = realm.bearer->authz_server,
-	            .realm = realm.realm,
-	            .audience = realm.bearer->audience,
-	            .idClaimer = realm.bearer->sip_id_claim,
-	        },
-	    .keyStoreParams =
-	        flexisip::Bearer::KeyStoreParams{
-	            .keyType = realm.bearer->public_key_type.value_or(flexisip::Bearer::PubKeyType::wellKnown),
-	            .keyPath = realm.bearer->public_key_location.value_or(""),
-	        },
+	bearer.emplace(bearer::Params{
+	    .issuer = realm.bearer->authz_server,
+	    .realm = realm.realm,
+	    .audience = realm.bearer->audience,
+	    .idClaimer = realm.bearer->sip_id_claim,
+	    .keyType = realm.bearer->public_key_type.value_or(flexisip::bearer::PubKeyType::wellKnown),
+	    .key = realm.bearer->public_key_location.has_value()
+	               ? loadPemKey(realm.bearer->public_key_location.value().c_str())
+	               : "",
 	});
 }
 
@@ -260,7 +270,9 @@ bool SpacesStore::Realm::operator==(const flexiapi::Realm& other) const {
 	if (bearer.has_value() != other.bearer.has_value()) return false;
 	if (!bearer.has_value()) return true;
 
-	if (bearer.value() != other.bearer.value()) return false;
+	if (bearer->issuer != HttpUrl(other.bearer->authz_server)) return false;
+	if (bearer->audience != other.bearer->audience) return false;
+	if (bearer->idClaimer != other.bearer->sip_id_claim) return false;
 	return true;
 }
 
@@ -402,8 +414,8 @@ std::weak_ptr<flexiapi::FlexiStats> SpacesStore::getFlexiStatsClient(const std::
 	return hasDomain(domain) ? mSpaces[domain].flexiStatsClient : std::weak_ptr<flexiapi::FlexiStats>();
 }
 
-std::vector<std::pair<std::vector<std::string>, const SpacesStore::Bearer>> SpacesStore::getBearerParams() const {
-	vector<pair<vector<string>, const SpacesStore::Bearer>> params{};
+std::vector<std::pair<std::vector<std::string>, const bearer::Params>> SpacesStore::getBearerParams() const {
+	vector<pair<vector<string>, const bearer::Params>> params{};
 
 	for (const auto& realm : mRealms) {
 		if (!realm->bearer.has_value()) continue;

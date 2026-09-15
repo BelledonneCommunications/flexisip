@@ -30,13 +30,14 @@
 
 #include "exceptions/bad-configuration.hh"
 #include "flexisip/logmanager.hh"
+#include "flexisip/utils/http-url.hh"
 #include "utils/openssl/wrappers.hh"
 
 using namespace std;
 using namespace std::string_literals;
 using namespace std::string_view_literals;
 
-namespace flexisip {
+namespace flexisip::bearer {
 
 namespace {
 
@@ -108,24 +109,11 @@ string readKeyId(jwt::jwt_header& header) {
 	return headerData[keyId];
 }
 
-bool acceptIssuer(const sofiasip::Url& issuer, const sofiasip::Url& authzServer) {
-	if (issuer.getType() != authzServer.getType()) return false;
-
+bool acceptIssuer(const HttpUrl& issuer, const HttpUrl& authzServer) {
 	// fragments are fobidden
 	if (!issuer.getFragment().empty()) return false;
 
-	// case-sensitive url comparison
-	const auto* authz = authzServer.get();
-	const auto* iss = issuer.get();
-	constexpr auto equal = [](const char* a, const char* b) {
-		if (a && (!b || string_view(a) != b)) return false;
-		if (!a && b) return false;
-		return true;
-	};
-	if (!equal(iss->url_host, authz->url_host)) return false;
-	if (!equal(iss->url_port, authz->url_port)) return false;
-	if (!equal(iss->url_path, authz->url_path)) return false;
-	return true;
+	return authzServer == issuer;
 }
 
 bool acceptSubjet(string_view subject) {
@@ -141,7 +129,7 @@ bool acceptAudience(const vector<nlohmann::json>& audience, string_view expected
 }
 
 void verifySignature(string_view token,
-                     const Bearer::KeyInfo& pubKey,
+                     const BearerAuth::KeyInfo& pubKey,
                      RequestSipEvent::AuthResult::ChallengeResult& result) {
 	// check validity (token expiration, signature)
 	// validate_iat verifies the presence of claim, not its value
@@ -159,30 +147,6 @@ void verifySignature(string_view token,
 // KeyStore
 constexpr auto kDefaultKid = "default";
 constexpr auto kRS256 = "RS256";
-
-string loadPemKey(string_view pubKeyFile) {
-	struct file_deleter {
-		void operator()(FILE* f) {
-			fclose(f);
-		}
-	};
-	unique_ptr<FILE, file_deleter> fp{fopen(pubKeyFile.data(), "r")};
-	if (!fp) {
-		throw BadConfiguration{"failed to open file '"s + pubKeyFile.data() + "'"};
-	}
-
-	unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> pubKey{PEM_read_PUBKEY(fp.get(), nullptr, nullptr, nullptr),
-	                                                      EVP_PKEY_free};
-	BIOUniquePtr outbio{BIO_new(BIO_s_mem())};
-
-	if (!PEM_write_bio_PUBKEY(outbio.get(), pubKey.get())) {
-		throw BadConfiguration{"error loading public key in PEM format"};
-	}
-
-	char* buf{};
-	const auto size = BIO_get_mem_data(outbio.get(), &buf);
-	return {buf, static_cast<size_t>(size)};
-}
 
 std::pair<string, std::chrono::sys_seconds> extractKey(string_view certificate) {
 	BIOUniquePtr certbio{BIO_new_mem_buf(certificate.data(), static_cast<int>(certificate.size()))};
@@ -215,15 +179,14 @@ std::pair<string, std::chrono::sys_seconds> extractKey(string_view certificate) 
 
 	char* buf{};
 	const auto size = BIO_get_mem_data(outbio.get(), &buf);
-	return {{buf, static_cast<size_t>(size)},
-	        std::chrono::sys_seconds{std::chrono::seconds{timegm(&notAfterTm)}}};
+	return {{buf, static_cast<size_t>(size)}, std::chrono::sys_seconds{std::chrono::seconds{timegm(&notAfterTm)}}};
 }
 
 bool isKeyValid(const std::chrono::sys_seconds& notAfter) {
 	return notAfter > std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
 }
 
-unordered_map<string, Bearer::KeyInfo> parseJWKSResponse(string_view response) {
+unordered_map<string, BearerAuth::KeyInfo> parseJWKSResponse(string_view response) {
 	// RFC 7517
 	const auto payload = JsonWrapper(nlohmann::json::parse(response));
 	constexpr auto keys = "keys"sv;
@@ -234,7 +197,7 @@ unordered_map<string, Bearer::KeyInfo> parseJWKSResponse(string_view response) {
 
 	LOGD_CTX(kOpenIDConnect) << "A JWKS response has been received from the authority server";
 
-	unordered_map<string, Bearer::KeyInfo> pubKeys{};
+	unordered_map<string, BearerAuth::KeyInfo> pubKeys{};
 
 	constexpr auto use = "use"sv;
 	constexpr auto alg = "alg"sv;
@@ -260,17 +223,15 @@ unordered_map<string, Bearer::KeyInfo> parseJWKSResponse(string_view response) {
 
 } // namespace
 
-Bearer::Bearer(const shared_ptr<sofiasip::SuRoot>& root,
-               const BearerParams& params,
-               const KeyStoreParams& keyStoreParams)
+BearerAuth::BearerAuth(const shared_ptr<sofiasip::SuRoot>& root, const Params& params, const RefreshDelays& refresh)
     : mParams(params), mPendingTokensTimer(root, mMaxPendingDuration),
-      mKeyStore(root, params.issuer, keyStoreParams, [this] { processPendingTokens(); }) {}
+      mKeyStore(root, params, refresh, [this] { processPendingTokens(); }) {}
 
-string Bearer::schemeType() const {
+string BearerAuth::schemeType() const {
 	return kSchemeType;
 }
 
-void Bearer::challenge(AuthStatus& as, const auth_challenger_t* ach) {
+void BearerAuth::challenge(AuthStatus& as, const auth_challenger_t* ach) {
 	auto* s_as = as.getPtr();
 
 	// select one according to request?
@@ -291,7 +252,7 @@ void Bearer::challenge(AuthStatus& as, const auth_challenger_t* ach) {
 	as.response(response_msg);
 }
 
-AuthScheme::State Bearer::check(const msg_auth_t* credentials, std::function<void(ChallengeResult&&)>&& onResult) {
+AuthScheme::State BearerAuth::check(const msg_auth_t* credentials, std::function<void(ChallengeResult&&)>&& onResult) {
 	const auto* authParam = credentials->au_params;
 	auto resState = State::Inapplicable;
 	const auto token = readToken(authParam);
@@ -308,7 +269,7 @@ AuthScheme::State Bearer::check(const msg_auth_t* credentials, std::function<voi
 			return payloadValues[claim];
 		};
 
-		const auto issuer = sofiasip::Url(checkMandatoryClaim(claim::kIssuer).get<string>());
+		const auto issuer = HttpUrl(checkMandatoryClaim(claim::kIssuer).get<string>());
 		if (!acceptIssuer(issuer, mParams.issuer)) {
 			LOGD_CTX(kOpenIDConnect) << "Unexpected issuer '" << issuer.str() << "': stop bearer authentication";
 			return resState;
@@ -352,7 +313,7 @@ AuthScheme::State Bearer::check(const msg_auth_t* credentials, std::function<voi
 	return resState;
 }
 
-void Bearer::processPendingTokens() {
+void BearerAuth::processPendingTokens() {
 	mPendingTokensTimer.stop();
 
 	for (auto pendingToken = mPendingTokens.begin(); pendingToken != mPendingTokens.end();) {
@@ -367,7 +328,7 @@ void Bearer::processPendingTokens() {
 	}
 }
 
-void Bearer::startPendingTokensTimer() {
+void BearerAuth::startPendingTokensTimer() {
 	// start Timer if not already done, to ensure waiting requests will be answered
 	mPendingTokensTimer.setIfIdle([this] {
 		for (auto& pendingToken : mPendingTokens) {
@@ -381,19 +342,19 @@ void Bearer::startPendingTokensTimer() {
 }
 
 // KeyStore
-Bearer::KeyStore::KeyStore(const shared_ptr<sofiasip::SuRoot>& root,
-                           const sofiasip::Url& issuer,
-                           const KeyStoreParams& params,
-                           function<void()>&& refreshCallback)
-    : mKeyType{params.keyType}, mIssuer{issuer}, mHttpClient{root},
-      mWellKnownRefreshTimer{root, params.wellKnownRefreshDelay}, mJWKSRefreshTimer{root, params.jwksRefreshDelay},
+BearerAuth::KeyStore::KeyStore(const shared_ptr<sofiasip::SuRoot>& root,
+                               const Params& params,
+                               const RefreshDelays& refresh,
+                               function<void()>&& refreshCallback)
+    : mKeyType{params.keyType}, mIssuer{params.issuer}, mHttpClient{root},
+      mWellKnownRefreshTimer{root, refresh.wellKnownRefreshDelay}, mJWKSRefreshTimer{root, refresh.jwksRefreshDelay},
       mProcessPendingTokens{std::move(refreshCallback)} {
 	switch (mKeyType) {
-		case Bearer::PubKeyType::file: {
-			updateKeys({{kDefaultKid, {.key = loadPemKey(params.keyPath), .algo = kRS256}}});
+		case PubKeyType::file: {
+			updateKeys({{kDefaultKid, {.key = params.key, .algo = kRS256}}});
 			break;
 		}
-		case Bearer::PubKeyType::wellKnown: {
+		case PubKeyType::wellKnown: {
 			constexpr auto wellKnownPath = ".well-known/openid-configuration";
 			auto issPath = mIssuer.str();
 			if (issPath.back() != '/') issPath += "/";
@@ -404,11 +365,11 @@ Bearer::KeyStore::KeyStore(const shared_ptr<sofiasip::SuRoot>& root,
 	}
 }
 
-void Bearer::KeyStore::askForWellKnown() {
+void BearerAuth::KeyStore::askForWellKnown() {
 	mHttpClient.requestGET(mWellKnownUrl, [this](string_view response) { onWellKnownResponse(response); });
 }
 
-void Bearer::KeyStore::onWellKnownResponse(string_view response) {
+void BearerAuth::KeyStore::onWellKnownResponse(string_view response) {
 	auto quickRetry = [this] {
 		checkKeysValidity();
 		mWellKnownRefreshTimer.set([this] { askForWellKnown(); }, mWellKnownRetryDelay);
@@ -433,7 +394,7 @@ void Bearer::KeyStore::onWellKnownResponse(string_view response) {
 		} else {
 			try {
 				auto iss = payload[issuer].get<string>();
-				auto issUrl = sofiasip::Url(iss);
+				auto issUrl = HttpUrl(iss);
 				if (!acceptIssuer(issUrl, mIssuer))
 					LOGW_CTX(kOpenIDConnect)
 					    << "Received an unexpected issuer '" << issUrl.str()
@@ -457,7 +418,7 @@ void Bearer::KeyStore::onWellKnownResponse(string_view response) {
 	}
 }
 
-void Bearer::KeyStore::askForJWKS() {
+void BearerAuth::KeyStore::askForJWKS() {
 	// wait to receive the first wellknown response
 	if (mKeyPath.empty()) return;
 
@@ -468,7 +429,7 @@ void Bearer::KeyStore::askForJWKS() {
 	mKeyCacheUpdate = KeyCache::Pending;
 }
 
-void Bearer::KeyStore::onJWKSResponse(string_view response) {
+void BearerAuth::KeyStore::onJWKSResponse(string_view response) {
 	mJWKSRefreshTimer.set([this] { askForJWKS(); });
 
 	try {
@@ -488,13 +449,13 @@ void Bearer::KeyStore::onJWKSResponse(string_view response) {
 	}
 }
 
-void Bearer::KeyStore::updateKeys(const unordered_map<std::string, KeyInfo>& pubKeys) {
+void BearerAuth::KeyStore::updateKeys(const unordered_map<std::string, KeyInfo>& pubKeys) {
 	mPubKeys = pubKeys;
 	mKeyCacheUpdate = KeyCache::Done;
 	mProcessPendingTokens();
 }
 
-void Bearer::KeyStore::checkKeysValidity() {
+void BearerAuth::KeyStore::checkKeysValidity() {
 	for (auto pubKey = mPubKeys.begin(); pubKey != mPubKeys.end();) {
 		if (isKeyValid(pubKey->second.notAfter)) {
 			++pubKey;
@@ -505,11 +466,11 @@ void Bearer::KeyStore::checkKeysValidity() {
 	}
 }
 
-Bearer::KeyInfo Bearer::KeyStore::getPubKey(const string& kid) const {
+BearerAuth::KeyInfo BearerAuth::KeyStore::getPubKey(const string& kid) const {
 	const auto& keyId = mKeyType == PubKeyType::file ? kDefaultKid : kid;
 	auto pubKey = mPubKeys.find(keyId);
 	if (pubKey == mPubKeys.end()) return {};
 	return pubKey->second;
 }
 
-} // namespace flexisip
+} // namespace flexisip::bearer

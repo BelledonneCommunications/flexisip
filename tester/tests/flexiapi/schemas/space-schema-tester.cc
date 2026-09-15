@@ -33,6 +33,7 @@
 
 using namespace std;
 using namespace flexisip::flexiapi;
+using namespace flexisip::bearer;
 using namespace flexisip::tester;
 
 namespace {
@@ -97,7 +98,7 @@ void parsing() {
 		BC_ASSERT_CPP_EQUAL(space.realm->bearer->authz_server.str(), "https://issuer.example/");
 		BC_ASSERT_CPP_EQUAL(space.realm->bearer->audience, "audience");
 		BC_ASSERT_CPP_EQUAL(space.realm->bearer->sip_id_claim, "sip-id");
-		BC_ASSERT_CPP_EQUAL(space.realm->bearer->public_key_type.value(), flexisip::Bearer::PubKeyType::file);
+		BC_ASSERT_CPP_EQUAL(space.realm->bearer->public_key_type.value(), PubKeyType::file);
 		BC_ASSERT_CPP_EQUAL(space.realm->bearer->public_key_location.value(), filesystem::path{"/tmp/key"});
 	}
 }
@@ -207,7 +208,7 @@ void parsing() {
 	BC_ASSERT_CPP_EQUAL(bearer.authz_server.str(), "https://issuer.example/");
 	BC_ASSERT_CPP_EQUAL(bearer.audience, "audience");
 	BC_ASSERT_CPP_EQUAL(bearer.sip_id_claim, "sip-id");
-	BC_ASSERT_CPP_EQUAL(bearer.public_key_type.value(), flexisip::Bearer::PubKeyType::file);
+	BC_ASSERT_CPP_EQUAL(bearer.public_key_type.value(), PubKeyType::file);
 	BC_ASSERT_CPP_EQUAL(bearer.public_key_location.value(), filesystem::path{"/tmp/key"});
 
 	auto wellKnownBearerJson = kValidBearer;
@@ -218,7 +219,7 @@ void parsing() {
 	BC_ASSERT_CPP_EQUAL(wellKnownBearer.authz_server.str(), "https://issuer.example/");
 	BC_ASSERT_CPP_EQUAL(wellKnownBearer.audience, "audience");
 	BC_ASSERT_CPP_EQUAL(wellKnownBearer.sip_id_claim, "sip-id");
-	BC_ASSERT_CPP_EQUAL(wellKnownBearer.public_key_type.value(), flexisip::Bearer::PubKeyType::wellKnown);
+	BC_ASSERT_CPP_EQUAL(wellKnownBearer.public_key_type.value(), PubKeyType::wellKnown);
 	BC_ASSERT_CPP_EQUAL(wellKnownBearer.public_key_location.value(), filesystem::path{""});
 }
 
