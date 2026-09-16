@@ -22,7 +22,7 @@
 
 #include "lib/nlohmann-json/json.hpp"
 
-#include "realm-json.hh"
+#include "bearer-json.hh"
 
 using namespace std;
 
@@ -45,7 +45,7 @@ void from_json(const nlohmann::json& nlohmann_json_j, Space& nlohmann_json_t) {
 	NLOHMANN_JSON_FROM(name);
 	NLOHMANN_JSON_FROM(domain);
 	NLOHMANN_JSON_FROM_WITH_DEFAULT(host);
-	NLOHMANN_JSON_FROM_WITH_DEFAULT(realm);
+	NLOHMANN_JSON_FROM_WITH_DEFAULT(oidc_authentication_configuration);
 	NLOHMANN_JSON_FROM_WITH_DEFAULT(accounts);
 }
 
@@ -82,8 +82,8 @@ void verifySpaceSchemaIntegrity(const nlohmann::json& space) {
 		throw nlohmann::json::type_error::create(302, "field 'accounts' must be a string", &space);
 	}
 
-	if (space.contains("realm")) {
-		verifyRealmSchemaIntegrity(space["realm"]);
+	if (space.contains("oidc_authentication_configuration")) {
+		verifyOidcAuthConfigSchemaIntegrity(space["oidc_authentication_configuration"]);
 	}
 }
 

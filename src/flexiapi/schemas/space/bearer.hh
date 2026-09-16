@@ -22,22 +22,18 @@
 #include <optional>
 #include <string>
 
-#include "auth/bearer-auth.hh"
-#include "flexisip/sofia-wrapper/url.hh"
+#include "auth/pub-key-type.hh"
+#include "flexisip/utils/http-url.hh"
 
 namespace flexisip::flexiapi {
 
-struct Bearer {
-	HttpUrl authz_server{};
+struct BearerConfig {
+	std::string realm{};
+	HttpUrl authorization_server{};
 	std::string audience{};
 	std::string sip_id_claim{};
 	std::optional<bearer::PubKeyType> public_key_type{bearer::PubKeyType::wellKnown};
 	std::optional<std::filesystem::path> public_key_location{std::nullopt};
-};
-
-struct Realm {
-	std::string realm{};
-	std::optional<Bearer> bearer{std::nullopt};
 };
 
 } // namespace flexisip::flexiapi

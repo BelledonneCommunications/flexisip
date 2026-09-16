@@ -22,7 +22,7 @@
 #include <optional>
 #include <string>
 
-#include "realm.hh"
+#include "bearer.hh"
 
 namespace flexisip::flexiapi {
 
@@ -30,7 +30,7 @@ struct Space {
 	std::string name{};
 	std::string domain{};
 	std::optional<std::string> host{};
-	std::optional<Realm> realm{std::nullopt};
+	std::optional<BearerConfig> oidc_authentication_configuration{std::nullopt};
 	std::optional<std::filesystem::path> accounts{std::nullopt};
 };
 

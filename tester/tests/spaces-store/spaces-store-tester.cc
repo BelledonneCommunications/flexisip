@@ -72,17 +72,12 @@ const auto makeSpace = [](const string& domain,
 	    {"domain", domain},
 	    {"accounts", accountsFilePath.value_or("")},
 	    {
-	        "realm",
+	        "oidc_authentication_configuration",
 	        {
 	            {"realm", "realm-" + domain},
-	            {
-	                "bearer",
-	                {
-	                    {"authz_server", "https://issuer-" + domain},
-	                    {"audience", "audience-" + domain},
-	                    {"sip_id_claim", "sip-id"},
-	                },
-	            },
+	            {"authorization_server", "https://issuer-" + domain},
+	            {"audience", "audience-" + domain},
+	            {"sip_id_claim", "sip-id"},
 	        },
 	    },
 	};

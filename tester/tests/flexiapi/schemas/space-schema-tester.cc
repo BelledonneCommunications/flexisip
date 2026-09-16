@@ -16,8 +16,7 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "flexiapi/schemas/space/realm-json.hh"
-#include "flexiapi/schemas/space/space-json.hh"
+#include "flexiapi/schemas/space/space.hh"
 
 #include <filesystem>
 #include <fstream>
@@ -25,8 +24,9 @@
 
 #include "lib/nlohmann-json/json.hpp"
 
-#include "flexiapi/schemas/space/realm.hh"
-#include "flexiapi/schemas/space/space.hh"
+#include "flexiapi/schemas/space/bearer-json.hh"
+#include "flexiapi/schemas/space/bearer.hh"
+#include "flexiapi/schemas/space/space-json.hh"
 #include "utils/test-patterns/test.hh"
 #include "utils/test-suite.hh"
 #include "utils/tmp-dir.hh"
@@ -38,29 +38,25 @@ using namespace flexisip::tester;
 
 namespace {
 
-const auto kValidBearer = nlohmann::json{
-    {"authz_server", "https://issuer.example/"},
+const auto kValidBearerConfig = nlohmann::json{
+    {"realm", "realm"},
     {"audience", "audience"},
     {"sip_id_claim", "sip-id"},
     {"public_key_type", "file"},
     {"public_key_location", "/tmp/key"},
-};
-
-const auto kValidRealm = nlohmann::json{
-    {"realm", "realm"},
-    {"bearer", kValidBearer},
+    {"authorization_server", "https://issuer.example/"},
 };
 
 const auto kValidSpaces = nlohmann::json::array({
     {
         {"name", "space-one"},
         {"domain", "example.com"},
+        {"accounts", "accounts.json"},
     },
     {
         {"name", "space-two"},
         {"domain", "example.org"},
-        {"accounts", "accounts.json"},
-        {"realm", kValidRealm},
+        {"oidc_authentication_configuration", kValidBearerConfig},
     },
 });
 
@@ -84,6 +80,7 @@ void parsing() {
 
 		BC_ASSERT_CPP_EQUAL(space.name, "space-one");
 		BC_ASSERT_CPP_EQUAL(space.domain, "example.com");
+		BC_ASSERT_CPP_EQUAL(space.accounts.value(), filesystem::path{"accounts.json"});
 	}
 
 	{
@@ -91,15 +88,15 @@ void parsing() {
 
 		BC_ASSERT_CPP_EQUAL(space.name, "space-two");
 		BC_ASSERT_CPP_EQUAL(space.domain, "example.org");
-		BC_ASSERT_CPP_EQUAL(space.accounts.value(), filesystem::path{"accounts.json"});
-		BC_ASSERT_TRUE(space.realm.has_value());
-		BC_ASSERT_CPP_EQUAL(space.realm->realm, "realm");
-		BC_ASSERT_TRUE(space.realm->bearer.has_value());
-		BC_ASSERT_CPP_EQUAL(space.realm->bearer->authz_server.str(), "https://issuer.example/");
-		BC_ASSERT_CPP_EQUAL(space.realm->bearer->audience, "audience");
-		BC_ASSERT_CPP_EQUAL(space.realm->bearer->sip_id_claim, "sip-id");
-		BC_ASSERT_CPP_EQUAL(space.realm->bearer->public_key_type.value(), PubKeyType::file);
-		BC_ASSERT_CPP_EQUAL(space.realm->bearer->public_key_location.value(), filesystem::path{"/tmp/key"});
+		BC_ASSERT_TRUE(space.oidc_authentication_configuration.has_value());
+		BC_ASSERT_CPP_EQUAL(space.oidc_authentication_configuration->realm, "realm");
+		BC_ASSERT_CPP_EQUAL(space.oidc_authentication_configuration->authorization_server.str(),
+		                    "https://issuer.example/");
+		BC_ASSERT_CPP_EQUAL(space.oidc_authentication_configuration->audience, "audience");
+		BC_ASSERT_CPP_EQUAL(space.oidc_authentication_configuration->sip_id_claim, "sip-id");
+		BC_ASSERT_CPP_EQUAL(space.oidc_authentication_configuration->public_key_type.value(), PubKeyType::file);
+		BC_ASSERT_CPP_EQUAL(space.oidc_authentication_configuration->public_key_location.value(),
+		                    filesystem::path{"/tmp/key"});
 	}
 }
 
@@ -140,83 +137,35 @@ void wrongTypeAccounts() {
 
 void invalidNested() {
 	const auto config = nlohmann::json::array({
-	    {{"name", "space"}, {"domain", "example.com"}, {"realm", nlohmann::json::object()}},
+	    {{"name", "space"}, {"domain", "example.com"}, {"oidc_authentication_configuration", nlohmann::json::object()}},
 	});
-	BC_ASSERT_THROWN(verifySpacesSchemaIntegrity(config), nlohmann::json::type_error);
+	BC_ASSERT_THROWN(verifySpacesSchemaIntegrity(config), nlohmann::json::out_of_range);
 }
 
 } // namespace space
 
-namespace realm {
-
+namespace bearer_config {
 void validSchema() {
-	assertNoException([] { verifyRealmSchemaIntegrity(kValidRealm); });
+	assertNoException([] { verifyOidcAuthConfigSchemaIntegrity(kValidBearerConfig); });
 }
 
 void parsing() {
-	const auto realm = nlohmann::json{{"realm", "realm"}, {"bearer", kValidBearer}}.get<Realm>();
+	const auto bearer = kValidBearerConfig.get<BearerConfig>();
 
-	BC_ASSERT_CPP_EQUAL(realm.realm, "realm");
-	BC_ASSERT_TRUE(realm.bearer.has_value());
-	BC_ASSERT_CPP_EQUAL(realm.bearer->authz_server.str(), "https://issuer.example/");
-	BC_ASSERT_CPP_EQUAL(realm.bearer->audience, "audience");
-	BC_ASSERT_CPP_EQUAL(realm.bearer->sip_id_claim, "sip-id");
-}
-
-void parsingFromFile() {
-	const TmpDir directory{__func__};
-	const auto path = directory.path() / "realm.json";
-	{
-		ofstream file{path};
-		file << kValidRealm;
-	}
-
-	const auto realm = nlohmann::json(path.string()).get<Realm>();
-
-	BC_ASSERT_CPP_EQUAL(realm.realm, "realm");
-	BC_ASSERT_TRUE(realm.bearer.has_value());
-	BC_ASSERT_CPP_EQUAL(realm.bearer->authz_server.str(), "https://issuer.example/");
-	BC_ASSERT_CPP_EQUAL(realm.bearer->audience, "audience");
-	BC_ASSERT_CPP_EQUAL(realm.bearer->sip_id_claim, "sip-id");
-}
-
-void invalidRootType() {
-	BC_ASSERT_THROWN(verifyRealmSchemaIntegrity(42), nlohmann::json::type_error);
-}
-
-void missingOrWrongTypeName() {
-	BC_ASSERT_THROWN(verifyRealmSchemaIntegrity(nlohmann::json::object()), nlohmann::json::type_error);
-	BC_ASSERT_THROWN(verifyRealmSchemaIntegrity(nlohmann::json{{"realm", 42}}), nlohmann::json::type_error);
-}
-
-void wrongTypeNested() {
-	BC_ASSERT_THROWN(verifyRealmSchemaIntegrity(nlohmann::json{{"realm", "realm"}, {"bearer", "invalid"}}),
-	                 nlohmann::json::type_error);
-}
-
-} // namespace realm
-
-namespace bearer {
-
-void validSchema() {
-	assertNoException([] { verifyBearerSchemaIntegrity(kValidBearer); });
-}
-
-void parsing() {
-	const auto bearer = kValidBearer.get<Bearer>();
-
-	BC_ASSERT_CPP_EQUAL(bearer.authz_server.str(), "https://issuer.example/");
+	BC_ASSERT_CPP_EQUAL(bearer.realm, "realm");
+	BC_ASSERT_CPP_EQUAL(bearer.authorization_server.str(), "https://issuer.example/");
 	BC_ASSERT_CPP_EQUAL(bearer.audience, "audience");
 	BC_ASSERT_CPP_EQUAL(bearer.sip_id_claim, "sip-id");
 	BC_ASSERT_CPP_EQUAL(bearer.public_key_type.value(), PubKeyType::file);
 	BC_ASSERT_CPP_EQUAL(bearer.public_key_location.value(), filesystem::path{"/tmp/key"});
 
-	auto wellKnownBearerJson = kValidBearer;
+	auto wellKnownBearerJson = kValidBearerConfig;
 	wellKnownBearerJson["public_key_type"] = "well-known";
 	wellKnownBearerJson["public_key_location"] = "";
-	const auto wellKnownBearer = wellKnownBearerJson.get<Bearer>();
+	const auto wellKnownBearer = wellKnownBearerJson.get<BearerConfig>();
 
-	BC_ASSERT_CPP_EQUAL(wellKnownBearer.authz_server.str(), "https://issuer.example/");
+	BC_ASSERT_CPP_EQUAL(wellKnownBearer.realm, "realm");
+	BC_ASSERT_CPP_EQUAL(wellKnownBearer.authorization_server.str(), "https://issuer.example/");
 	BC_ASSERT_CPP_EQUAL(wellKnownBearer.audience, "audience");
 	BC_ASSERT_CPP_EQUAL(wellKnownBearer.sip_id_claim, "sip-id");
 	BC_ASSERT_CPP_EQUAL(wellKnownBearer.public_key_type.value(), PubKeyType::wellKnown);
@@ -224,30 +173,30 @@ void parsing() {
 }
 
 void invalidRootType() {
-	BC_ASSERT_THROWN(verifyBearerSchemaIntegrity(nlohmann::json::array()), nlohmann::json::type_error);
+	BC_ASSERT_THROWN(verifyOidcAuthConfigSchemaIntegrity(42), nlohmann::json::type_error);
 }
 
 void missingOrWrongTypeRequiredFields() {
-	for (const auto& field : {"authz_server", "audience", "sip_id_claim"}) {
-		auto missing = kValidBearer;
+	for (const auto& field : {"realm", "authorization_server", "audience", "sip_id_claim"}) {
+		auto missing = kValidBearerConfig;
 		missing.erase(field);
-		BC_ASSERT_THROWN(verifyBearerSchemaIntegrity(missing), nlohmann::json::type_error);
+		BC_ASSERT_THROWN(missing.get<BearerConfig>(), nlohmann::json::out_of_range);
 
-		auto wrongType = kValidBearer;
+		auto wrongType = kValidBearerConfig;
 		wrongType[field] = 42;
-		BC_ASSERT_THROWN(verifyBearerSchemaIntegrity(wrongType), nlohmann::json::type_error);
+		BC_ASSERT_THROWN(wrongType.get<BearerConfig>(), nlohmann::json::type_error);
 	}
 }
 
 void wrongTypeOptionalFields() {
 	for (const auto& field : {"public_key_type", "public_key_location"}) {
-		auto config = kValidBearer;
+		auto config = kValidBearerConfig;
 		config[field] = 42;
-		BC_ASSERT_THROWN(verifyBearerSchemaIntegrity(config), nlohmann::json::type_error);
+		BC_ASSERT_THROWN(config.get<BearerConfig>(), nlohmann::json::type_error);
 	}
 }
 
-} // namespace bearer
+} // namespace bearer_config
 
 const TestSuite kSuite = {
     "FlexiapiSpaceSchema",
@@ -261,17 +210,11 @@ const TestSuite kSuite = {
         CLASSY_TEST(space::duplicateDomain),
         CLASSY_TEST(space::wrongTypeAccounts),
         CLASSY_TEST(space::invalidNested),
-        CLASSY_TEST(realm::validSchema),
-        CLASSY_TEST(realm::parsing),
-        CLASSY_TEST(realm::parsingFromFile),
-        CLASSY_TEST(realm::invalidRootType),
-        CLASSY_TEST(realm::missingOrWrongTypeName),
-        CLASSY_TEST(realm::wrongTypeNested),
-        CLASSY_TEST(bearer::validSchema),
-        CLASSY_TEST(bearer::parsing),
-        CLASSY_TEST(bearer::invalidRootType),
-        CLASSY_TEST(bearer::missingOrWrongTypeRequiredFields),
-        CLASSY_TEST(bearer::wrongTypeOptionalFields),
+        CLASSY_TEST(bearer_config::validSchema),
+        CLASSY_TEST(bearer_config::parsing),
+        CLASSY_TEST(bearer_config::invalidRootType),
+        CLASSY_TEST(bearer_config::missingOrWrongTypeRequiredFields),
+        CLASSY_TEST(bearer_config::wrongTypeOptionalFields),
     },
 };
 

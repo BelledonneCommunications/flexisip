@@ -369,22 +369,19 @@ void rejectRequestOnTimeout() {
 	const auto realm = "testRealm";
 	const auto domainsConfigPath = sSuiteScope->dir.path() / "domains-config.json";
 	{
-		nlohmann::json domainsConfig = nlohmann::json::array({{
-		    {"name", "domain-a"},
-		    {"domain", domainA},
-		    {"realm",
-		     {
-		         {"realm", realm},
+		nlohmann::json domainsConfig = nlohmann::json::array({
+		    {
+		        {"name", "domain-a"},
+		        {"domain", domainA},
+		        {"oidc_authentication_configuration",
 		         {
-		             "bearer",
-		             {
-		                 {"authz_server", issuer},
-		                 {"audience", audienceA},
-		                 {"sip_id_claim", "sip_identity"},
-		             },
-		         },
-		     }},
-		}});
+		             {"realm", realm},
+		             {"authorization_server", issuer},
+		             {"audience", audienceA},
+		             {"sip_id_claim", "sip_identity"},
+		         }},
+		    },
+		});
 		ofstream(domainsConfigPath) << domainsConfig;
 	}
 
@@ -409,9 +406,8 @@ void rejectRequestOnTimeout() {
 
 	CoreAssert asserter{root};
 	// Wait for the request to be received.
-	asserter
-	    .iterateUpTo(
-	        16, [&transaction] { return LOOP_ASSERTION(transaction->getStatus() == 100); }, 1s)
+	asserter.iterateUpTo(
+	            16, [&transaction] { return LOOP_ASSERTION(transaction->getStatus() == 100); }, 1s)
 	    .assert_passed();
 
 	// Fast-forward 30s.
@@ -450,55 +446,40 @@ void bearerAuthWithDomainsConfiguration() {
 		    {
 		        {"name", "domain-a"},
 		        {"domain", domainA},
-		        {"realm",
+		        {"oidc_authentication_configuration",
 		         {
 		             {"realm", realmA},
-		             {
-		                 "bearer",
-		                 {
-		                     {"authz_server", issuerA},
-		                     {"audience", audienceA},
-		                     {"sip_id_claim", "sip_identity"},
-		                     {"public_key_type", "file"},
-		                     {"public_key_location", sSuiteScope->rsaPubKey.string()},
-		                 },
-		             },
+		             {"authorization_server", issuerA},
+		             {"audience", audienceA},
+		             {"sip_id_claim", "sip_identity"},
+		             {"public_key_type", "file"},
+		             {"public_key_location", sSuiteScope->rsaPubKey.string()},
 		         }},
 		    },
 		    {
 		        {"name", "domain-b"},
 		        {"domain", domainB},
-		        {"realm",
+		        {"oidc_authentication_configuration",
 		         {
 		             {"realm", realmB},
-		             {
-		                 "bearer",
-		                 {
-		                     {"authz_server", issuerB},
-		                     {"audience", audienceB},
-		                     {"sip_id_claim", "sip_identity"},
-		                     {"public_key_type", "file"},
-		                     {"public_key_location", sSuiteScope->rsaPubKey.string()},
-		                 },
-		             },
+		             {"authorization_server", issuerB},
+		             {"audience", audienceB},
+		             {"sip_id_claim", "sip_identity"},
+		             {"public_key_type", "file"},
+		             {"public_key_location", sSuiteScope->rsaPubKey.string()},
 		         }},
 		    },
 		    {
 		        {"name", "domain-c"},
 		        {"domain", domainC},
-		        {"realm",
+		        {"oidc_authentication_configuration",
 		         {
 		             {"realm", realmC},
-		             {
-		                 "bearer",
-		                 {
-		                     {"authz_server", issuerC},
-		                     {"audience", audienceC},
-		                     {"sip_id_claim", "sip_identity"},
-		                     {"public_key_type", "file"},
-		                     {"public_key_location", sSuiteScope->rsaPubKey.string()},
-		                 },
-		             },
+		             {"authorization_server", issuerC},
+		             {"audience", audienceC},
+		             {"sip_id_claim", "sip_identity"},
+		             {"public_key_type", "file"},
+		             {"public_key_location", sSuiteScope->rsaPubKey.string()},
 		         }},
 		    },
 		});

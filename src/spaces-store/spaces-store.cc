@@ -113,6 +113,17 @@ string loadPemKey(string_view pubKeyFile) {
 	return {buf, static_cast<size_t>(size)};
 }
 
+bearer::Params extractBearerParamsFromFlexiapi(const flexiapi::BearerConfig& flexiapiParams) {
+	bearer::Params bearer{};
+	bearer.issuer = flexiapiParams.authorization_server;
+	bearer.realm = flexiapiParams.realm;
+	bearer.audience = flexiapiParams.audience;
+	bearer.idClaimer = flexiapiParams.sip_id_claim;
+	if (flexiapiParams.public_key_type.has_value()) bearer.keyType = flexiapiParams.public_key_type.value();
+	if (flexiapiParams.public_key_location.has_value() && bearer.keyType == bearer::PubKeyType::file)
+		bearer.key = loadPemKey(flexiapiParams.public_key_location.value().c_str());
+	return bearer;
+}
 } // namespace
 
 namespace legacy {
@@ -145,7 +156,7 @@ void checkBearerConfigConflict(const std::shared_ptr<ConfigManager>& cfg) {
 	if (!mc->get<ConfigString>("public-key-location")->read().empty()) throwConflictDetected();
 }
 
-std::shared_ptr<SpacesStore::Realm> makeRealm(const std::shared_ptr<ConfigManager>& cfg) {
+std::shared_ptr<bearer::Params> makeBearerParams(const std::shared_ptr<ConfigManager>& cfg) {
 	const auto* mc = cfg->getRoot()->getModuleSectionByRole("AuthOpenIDConnect");
 	if (mc->get<ConfigBoolean>("enabled")->read() == false) {
 		return nullptr;
@@ -198,11 +209,7 @@ std::shared_ptr<SpacesStore::Realm> makeRealm(const std::shared_ptr<ConfigManage
 		bearer.key = loadPemKey(readMandatoryString("public-key-location"));
 	}
 
-	auto realm = make_shared<SpacesStore::Realm>();
-	realm->realm = bearer.realm;
-	realm->bearer = std::move(bearer);
-
-	return realm;
+	return make_shared<bearer::Params>(std::move(bearer));
 }
 
 std::unique_ptr<ISpacesDataManager>
@@ -247,35 +254,6 @@ makeSpacesDataManager(const std::shared_ptr<sofiasip::SuRoot>& root,
 
 } // namespace legacy
 
-SpacesStore::Realm::Realm(const flexiapi::Realm& realm) {
-	this->realm = realm.realm;
-
-	if (!realm.bearer.has_value()) return;
-
-	bearer.emplace(bearer::Params{
-	    .issuer = realm.bearer->authz_server,
-	    .realm = realm.realm,
-	    .audience = realm.bearer->audience,
-	    .idClaimer = realm.bearer->sip_id_claim,
-	    .keyType = realm.bearer->public_key_type.value_or(flexisip::bearer::PubKeyType::wellKnown),
-	    .key = realm.bearer->public_key_location.has_value()
-	               ? loadPemKey(realm.bearer->public_key_location.value().c_str())
-	               : "",
-	});
-}
-
-bool SpacesStore::Realm::operator==(const flexiapi::Realm& other) const {
-	if (realm != other.realm) return false;
-
-	if (bearer.has_value() != other.bearer.has_value()) return false;
-	if (!bearer.has_value()) return true;
-
-	if (bearer->issuer != HttpUrl(other.bearer->authz_server)) return false;
-	if (bearer->audience != other.bearer->audience) return false;
-	if (bearer->idClaimer != other.bearer->sip_id_claim) return false;
-	return true;
-}
-
 std::shared_ptr<SpacesStore> SpacesStore::make(const std::shared_ptr<sofiasip::SuRoot>& root,
                                                const std::shared_ptr<ConfigManager>& cfg,
                                                const std::shared_ptr<Http2Client>& flexiApiClient) {
@@ -317,18 +295,19 @@ std::shared_ptr<SpacesStore> SpacesStore::make(const std::shared_ptr<sofiasip::S
 		if (hasSpacesData) {
 			auto spacesStore = shared_ptr<SpacesStore>{new SpacesStore(root)};
 			spacesStore->mGlobalFlexiApiClient = flexiApiClient;
-			spacesStore->mRealms = {legacy::makeRealm(cfg)};
+			spacesStore->mBearerParams = {legacy::makeBearerParams(cfg)};
 			auto dataManager = legacy::makeSpacesDataManager(
 			    root, cfg, flexiApiClient,
 			    [maybeSpacesStore = weak_ptr(spacesStore)](const std::vector<flexiapi::Space>& spaces) {
 				    if (const auto store = maybeSpacesStore.lock()) {
 					    for (const auto& space : spaces) {
-						    store->mSpaces.emplace(
-						        space.domain, Space{
-						                          space.name,
-						                          space.domain,
-						                          store->mRealms.empty() ? weak_ptr<Realm>{} : store->mRealms.front(),
-						                      });
+						    store->mSpaces.emplace(space.domain,
+						                           Space{
+						                               space.name,
+						                               space.domain,
+						                               store->mBearerParams.empty() ? weak_ptr<bearer::Params>{}
+						                                                            : store->mBearerParams.front(),
+						                           });
 					    }
 				    }
 			    });
@@ -417,32 +396,33 @@ std::weak_ptr<flexiapi::FlexiStats> SpacesStore::getFlexiStatsClient(const std::
 std::vector<std::pair<std::vector<std::string>, const bearer::Params>> SpacesStore::getBearerParams() const {
 	vector<pair<vector<string>, const bearer::Params>> params{};
 
-	for (const auto& realm : mRealms) {
-		if (!realm->bearer.has_value()) continue;
-
+	for (const auto& bearerParams : mBearerParams) {
 		vector<string> domains{};
 		for (const auto& [domain, space] : mSpaces) {
-			if (space.realm.lock() == realm) domains.push_back(domain);
+			if (space.bearerParams.lock() == bearerParams) domains.push_back(domain);
 		}
 
-		params.emplace_back(std::move(domains), realm->bearer.value());
+		params.emplace_back(std::move(domains), *bearerParams);
 	}
 
 	return params;
 }
 
 void SpacesStore::onSpacesChanged(const std::vector<flexiapi::Space>& spaces) {
-	mRealms.clear();
+	mBearerParams.clear();
+
 	for (const auto& space : spaces) {
 		if (!hasDomain(space.domain)) {
 			createSpace(space);
 			continue;
 		}
 		auto& currentSpace = mSpaces[space.domain];
-		auto currentRealm = currentSpace.realm.lock();
-		if (space.realm.has_value() && *currentRealm != space.realm.value()) {
-			shared_ptr<Realm> realm = createRealm(space);
-			currentSpace.setRealm(realm);
+		auto currentRealm = currentSpace.bearerParams.lock();
+		if (space.oidc_authentication_configuration.has_value()) {
+			auto bearerParams = extractBearerParamsFromFlexiapi(space.oidc_authentication_configuration.value());
+			if (bearerParams != *currentRealm) {
+				currentSpace.bearerParams = make_shared<bearer::Params>(bearerParams);
+			}
 		}
 	}
 }
@@ -473,25 +453,21 @@ void SpacesStore::createSpace(const flexiapi::Space& space) {
 	}
 
 	if (space.accounts.has_value()) accountsStore.emplace(space.accounts.value());
-
-	shared_ptr<Realm> realm = createRealm(space);
-
-	mSpaces.emplace(space.domain,
-	                Space{space.name, space.domain, flexiApiClient, flexiStatsClient, std::move(accountsStore), realm});
-}
-
-std::shared_ptr<SpacesStore::Realm> SpacesStore::createRealm(const flexiapi::Space& space) {
-	shared_ptr<Realm> realm{};
-	if (space.realm.has_value()) {
-		const auto realmIt =
-		    find_if(mRealms.begin(), mRealms.end(), [&](const auto& realm) { return *realm == space.realm.value(); });
-		if (realmIt != mRealms.end()) {
-			realm = *realmIt;
+	shared_ptr<bearer::Params> bearerParams{};
+	if (space.oidc_authentication_configuration.has_value()) {
+		auto flexiApiBearerParams = extractBearerParamsFromFlexiapi(space.oidc_authentication_configuration.value());
+		const auto bearerParamsIt = find_if(mBearerParams.begin(), mBearerParams.end(), [&](const auto& bearerParams) {
+			return *bearerParams == flexiApiBearerParams;
+		});
+		if (bearerParamsIt != mBearerParams.end()) {
+			bearerParams = *bearerParamsIt;
 		} else {
-			realm = mRealms.emplace_back(std::make_shared<Realm>(space.realm.value()));
+			bearerParams = mBearerParams.emplace_back(make_shared<bearer::Params>(flexiApiBearerParams));
 		}
 	}
-	return realm;
+
+	mSpaces.emplace(space.domain, Space{space.name, space.domain, flexiApiClient, flexiStatsClient,
+	                                    std::move(accountsStore), bearerParams});
 }
 
 } // namespace flexisip

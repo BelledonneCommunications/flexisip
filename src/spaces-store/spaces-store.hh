@@ -49,36 +49,24 @@ struct FlexiApiConfig {
 
 class SpacesStore {
 public:
-	struct Realm {
-		Realm() = default;
-		explicit Realm(const flexiapi::Realm& realm);
-
-		bool operator==(const flexiapi::Realm& other) const;
-
-		std::string realm{};
-		std::optional<bearer::Params> bearer{std::nullopt};
-	};
-
 	struct Space {
 		Space() = default;
-		explicit Space(const std::string& name, const std::string& domain, const std::weak_ptr<Realm>& realm = {})
-		    : name(name), domain(domain), realm(realm) {}
+		explicit Space(const std::string& name,
+		               const std::string& domain,
+		               const std::weak_ptr<bearer::Params>& bearerParams = {})
+		    : name(name), domain(domain), bearerParams(bearerParams) {}
 		Space(const std::string& name,
 		      const std::string& domain,
 		      const std::shared_ptr<flexiapi::FlexiApi>& flexiApiClient,
 		      const std::shared_ptr<flexiapi::FlexiStats>& flexiStatsClient,
 		      const std::optional<AccountsStore>&& accountsStore,
-		      const std::weak_ptr<Realm>& realm = {})
-		    : name(name), domain(domain), realm(realm), flexiApiClient(flexiApiClient),
-		      flexiStatsClient(flexiStatsClient), accountsStore(accountsStore) {}
-
-		void setRealm(const std::weak_ptr<Realm>& newRealm) {
-			realm = newRealm;
-		}
+		      const std::weak_ptr<bearer::Params>& bearerParams = {})
+		    : name(name), domain(domain), bearerParams(bearerParams), flexiApiClient(flexiApiClient),
+		      flexiStatsClient(flexiStatsClient), accountsStore(std::move(accountsStore)) {}
 
 		std::string name{};
 		std::string domain{};
-		std::weak_ptr<Realm> realm{};
+		std::weak_ptr<bearer::Params> bearerParams{};
 		std::shared_ptr<flexiapi::FlexiApi> flexiApiClient{};
 		std::shared_ptr<flexiapi::FlexiStats> flexiStatsClient{};
 		std::optional<AccountsStore> accountsStore{};
@@ -111,11 +99,10 @@ private:
 
 	void onSpacesChanged(const std::vector<flexiapi::Space>& spaces);
 	void createSpace(const flexiapi::Space& space);
-	std::shared_ptr<Realm> createRealm(const flexiapi::Space& space);
 
 	// Association: domain name --> Space.
 	std::unordered_map<std::string, Space> mSpaces{};
-	std::vector<std::shared_ptr<Realm>> mRealms{};
+	std::vector<std::shared_ptr<bearer::Params>> mBearerParams{};
 	std::unique_ptr<ISpacesDataManager> mSpacesDataManager{};
 	std::optional<FlexiApiConfig> mFlexiApiConfig{};
 	std::shared_ptr<sofiasip::SuRoot> mRoot;

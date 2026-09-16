@@ -18,35 +18,27 @@
 
 #pragma once
 
+#include "flexiapi/schemas/schemas-json.hh"
 #include "lib/nlohmann-json/json.hpp"
 
 #include "auth/bearer-auth.hh"
-#include "realm.hh"
+#include "bearer.hh"
 
 namespace flexisip::bearer {
-
 NLOHMANN_JSON_SERIALIZE_ENUM(PubKeyType,
                              {
                                  {PubKeyType::file, "file"},
                                  {PubKeyType::wellKnown, "well-known"},
                              })
-
 }
 
 namespace flexisip::flexiapi {
 
-void from_json(const nlohmann ::json& nlohmann_json_j, Bearer& nlohmann_json_t);
+void from_json(const nlohmann ::json& nlohmann_json_j, BearerConfig& nlohmann_json_t);
 
 /**
  * @throws nlohmann::json::exception if the json schema is invalid
  */
-void verifyBearerSchemaIntegrity(const nlohmann::json& config);
-
-void from_json(const nlohmann ::json& nlohmann_json_j, Realm& nlohmann_json_t);
-
-/**
- * @throws nlohmann::json::exception if the json schema is invalid
- */
-void verifyRealmSchemaIntegrity(const nlohmann::json& config);
+void verifyOidcAuthConfigSchemaIntegrity(const nlohmann::json& config);
 
 } // namespace flexisip::flexiapi

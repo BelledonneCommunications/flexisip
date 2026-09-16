@@ -16,35 +16,40 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "realm-json.hh"
+#include "bearer-json.hh"
 
 #include "lib/nlohmann-json/json.hpp"
 
 #include "flexiapi/schemas/schemas-json.hh"
-#include "utils/load-file.hh"
 
 using namespace std;
 
 namespace flexisip::flexiapi {
 
-void from_json(const nlohmann ::json& nlohmann_json_j, Bearer& nlohmann_json_t) {
-	Bearer nlohmann_json_default_obj{};
-	NLOHMANN_JSON_FROM(authz_server);
+void from_json(const nlohmann ::json& nlohmann_json_j, BearerConfig& nlohmann_json_t) {
+	verifyOidcAuthConfigSchemaIntegrity(nlohmann_json_j);
+	BearerConfig nlohmann_json_default_obj{};
+	NLOHMANN_JSON_FROM(realm);
+	NLOHMANN_JSON_FROM(authorization_server);
+	if (nlohmann_json_t.authorization_server.getSchemeType() != HttpUrl::Scheme::https) {
+		throw std::runtime_error("Invalid URL: " + nlohmann_json_t.authorization_server.str() +
+		                         ", 'authorization_server' URL must be HTTPS");
+	}
 	NLOHMANN_JSON_FROM(audience);
 	NLOHMANN_JSON_FROM(sip_id_claim);
 	NLOHMANN_JSON_FROM_WITH_DEFAULT(public_key_type);
 	NLOHMANN_JSON_FROM_WITH_DEFAULT(public_key_location);
 }
 
-void verifyBearerSchemaIntegrity(const nlohmann::json& config) {
+void verifyOidcAuthConfigSchemaIntegrity(const nlohmann::json& config) {
 	if (!config.is_object()) {
 		throw nlohmann::json::type_error::create(302, "type must be object", &config);
 	}
 
 	// Required fields.
-	for (const auto& fieldName : {"authz_server", "audience", "sip_id_claim"}) {
+	for (const auto& fieldName : {"realm", "authorization_server", "audience", "sip_id_claim"}) {
 		if (!config.contains(fieldName)) {
-			throw nlohmann::json::type_error::create(302, "missing required field '"s + fieldName + "'", &config);
+			throw nlohmann::json::out_of_range::create(403, "field '"s + fieldName + "' is missing", &config);
 		}
 		const auto& field = config[fieldName];
 		if (!field.is_string()) {
@@ -57,42 +62,6 @@ void verifyBearerSchemaIntegrity(const nlohmann::json& config) {
 		if (config.contains(fieldName) && !config[fieldName].is_string()) {
 			throw nlohmann::json::type_error::create(302, "field '"s + fieldName + "' should be a string", &config);
 		}
-	}
-}
-
-void from_json(const nlohmann ::json& nlohmann_json_j, Realm& nlohmann_json_t) {
-	if (nlohmann_json_j.is_string()) {
-		const auto data = loadFromFile(nlohmann_json_j.get<string>());
-		const auto json = nlohmann::json::parse(data);
-		verifyRealmSchemaIntegrity(json);
-		from_json(json, nlohmann_json_t);
-	} else {
-		Realm nlohmann_json_default_obj{};
-		NLOHMANN_JSON_FROM(realm);
-		NLOHMANN_JSON_FROM_WITH_DEFAULT(bearer);
-	}
-}
-
-void verifyRealmSchemaIntegrity(const nlohmann::json& config) {
-	if (!config.is_string() && !config.is_object()) {
-		throw nlohmann::json::type_error::create(302, "type must be string or object", &config);
-	}
-
-	if (!config.contains("realm")) {
-		throw nlohmann::json::type_error::create(302, "missing required field 'realm'", &config);
-	}
-	const auto& field = config["realm"];
-	if (!field.is_string()) {
-		throw nlohmann::json::type_error::create(302, "field 'realm' should be a string", &config);
-	}
-
-	if (config.contains("bearer")) {
-		const auto& bearer = config["bearer"];
-		if (!bearer.is_object()) {
-			throw nlohmann::json::type_error::create(302, "field 'bearer' should be an object", &bearer);
-		}
-
-		verifyBearerSchemaIntegrity(bearer);
 	}
 }
 
