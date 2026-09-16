@@ -156,31 +156,22 @@ void ModuleAuthOpenIDConnect::onLoad(const GenericStruct* mc) {
 	if (!authzModule || authzModule->getConfig()->get<ConfigBoolean>("enabled")->read() == false)
 		throw BadConfiguration{"the AuthOpenIDConnect module requires the Authorization module to be enabled"};
 
-	const auto spacesStore = getAgent()->getSpacesStore();
-	if (!spacesStore) {
+	mSpacesStore = getAgent()->getSpacesStore();
+	if (!mSpacesStore) {
 		LOGE << "SpacesStore pointer is empty: this should not happen";
 		throw BadConfiguration{"missing " + this->mLogPrefix + " configuration"};
 	}
 
-	const auto params = spacesStore->getBearerParams();
-	if (params.empty()) {
-		LOGE << "No Bearer settings available: this should not happen";
-		throw BadConfiguration{"missing " + this->mLogPrefix + " Bearer configuration"};
-	}
-	const bearer::RefreshDelays refreshDelays{
+	mRefreshDelay = bearer::RefreshDelays{
 	    .wellKnownRefreshDelay = mc->get<ConfigDuration<chrono::minutes>>("well-known-refresh-delay")->read(),
 	    .jwksRefreshDelay = mc->get<ConfigDuration<chrono::minutes>>("jwks-refresh-delay")->read(),
 	    .wellKnownRetryDelay = mc->get<ConfigDuration<chrono::milliseconds>>("well-known-retry-delay")->read(),
 	};
 
-	for (const auto& [domains, bearer] : params) {
-		mAuthSchemes.push_back(make_shared<bearer::BearerAuth>(getAgent()->getRoot(), bearer, refreshDelays));
+	const auto domains = mSpacesStore->getDomains();
+	updateBearerAuths(domains);
 
-		for (const auto& domain : domains) {
-			mDomainAuthSchemes[domain] = mAuthSchemes.back();
-		}
-	}
-
+	mSpacesStore->addObserver(shared_from_this());
 	authzModule->addAuthChallenger(shared_from_this());
 }
 
@@ -195,6 +186,17 @@ shared_ptr<AuthStatus> ModuleAuthOpenIDConnect::challenge(sip_method_t method, c
 	authenticator->challenge(*status, &challenger);
 
 	return status;
+}
+
+void ModuleAuthOpenIDConnect::onSpacesUpdated(const std::vector<std::string>& newDomains,
+                                              const std::vector<std::string>& modifiedDomains,
+                                              const std::vector<std::string>& removedDomains) noexcept {
+	updateBearerAuths(newDomains);
+	updateBearerAuths(modifiedDomains);
+
+	for (const auto& domain : removedDomains) {
+		mDomainAuthSchemes.erase(domain);
+	}
 }
 
 unique_ptr<RequestSipEvent> ModuleAuthOpenIDConnect::onRequest(unique_ptr<RequestSipEvent>&& ev) {
@@ -245,13 +247,26 @@ unique_ptr<RequestSipEvent> ModuleAuthOpenIDConnect::onRequest(unique_ptr<Reques
 	return std::move(ev);
 }
 
+void ModuleAuthOpenIDConnect::updateBearerAuths(const std::vector<std::string>& domains) {
+	for (const auto& domain : domains) {
+		try {
+			if (const auto bearerParams = mSpacesStore->getBearerParams(domain)) {
+				mDomainAuthSchemes[domain] =
+				    make_shared<bearer::BearerAuth>(getAgent()->getRoot(), bearerParams.value(), mRefreshDelay);
+			}
+		} catch (exception& e) {
+			LOGE << "Failed to create BearerAuth for space " << domain << ": " << e.what();
+		}
+	}
+}
+
 std::shared_ptr<bearer::BearerAuth> ModuleAuthOpenIDConnect::getAuthScheme(const std::string& domain) const {
 	const auto authSchemeIt = mDomainAuthSchemes.find(domain);
 	if (authSchemeIt == mDomainAuthSchemes.end()) {
 		return nullptr;
 	}
 
-	return authSchemeIt->second.lock();
+	return authSchemeIt->second;
 }
 
 } // namespace flexisip

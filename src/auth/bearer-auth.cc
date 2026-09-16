@@ -227,6 +227,13 @@ BearerAuth::BearerAuth(const shared_ptr<sofiasip::SuRoot>& root, const Params& p
     : mParams(params), mPendingTokensTimer(root, mMaxPendingDuration),
       mKeyStore(root, params, refresh, [this] { processPendingTokens(); }) {}
 
+BearerAuth::~BearerAuth() {
+	for (auto& pendingToken : mPendingTokens) {
+		pendingToken.result.abort();
+		pendingToken.callback(std::move(pendingToken.result));
+	}
+}
+
 string BearerAuth::schemeType() const {
 	return kSchemeType;
 }
@@ -306,7 +313,9 @@ AuthScheme::State BearerAuth::check(const msg_auth_t* credentials, std::function
 		}
 		verifySignature(token, PubKey, result);
 		onResult(std::move(result));
-
+	} catch (const sofiasip::InvalidUrlError& e) {
+		LOGI_CTX(kOpenIDConnect) << "Bearer authentication rejected - Invalid SIP URI (" << e.getUrl()
+		                         << "): " << e.getReason();
 	} catch (const std::exception& e) {
 		LOGI_CTX(kOpenIDConnect) << "Bearer authentication rejected: " << e.what();
 	}

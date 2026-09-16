@@ -82,7 +82,8 @@ void verifySpaceSchemaIntegrity(const nlohmann::json& space) {
 		throw nlohmann::json::type_error::create(302, "field 'accounts' must be a string", &space);
 	}
 
-	if (space.contains("oidc_authentication_configuration")) {
+	if (space.contains("oidc_authentication_configuration") &&
+	    !space.at("oidc_authentication_configuration").is_null()) {
 		verifyOidcAuthConfigSchemaIntegrity(space["oidc_authentication_configuration"]);
 	}
 }

@@ -47,26 +47,38 @@ struct FlexiApiConfig {
 	std::chrono::milliseconds unknownAccountsCacheTimeout;
 };
 
-class SpacesStore {
+/**
+ * @brief Be notified when the spaces are updated.
+ */
+class SpacesObserver {
+public:
+	virtual ~SpacesObserver() = default;
+
+	virtual void onSpacesUpdated(const std::vector<std::string>& newDomains,
+	                             const std::vector<std::string>& modifiedDomains,
+	                             const std::vector<std::string>& removedDomains) noexcept = 0;
+};
+
+class SpacesStore : public Observable<SpacesObserver> {
 public:
 	struct Space {
 		Space() = default;
 		explicit Space(const std::string& name,
 		               const std::string& domain,
-		               const std::weak_ptr<bearer::Params>& bearerParams = {})
+		               const std::optional<bearer::Params>& bearerParams = {})
 		    : name(name), domain(domain), bearerParams(bearerParams) {}
 		Space(const std::string& name,
 		      const std::string& domain,
 		      const std::shared_ptr<flexiapi::FlexiApi>& flexiApiClient,
 		      const std::shared_ptr<flexiapi::FlexiStats>& flexiStatsClient,
 		      const std::optional<AccountsStore>&& accountsStore,
-		      const std::weak_ptr<bearer::Params>& bearerParams = {})
+		      const std::optional<bearer::Params>& bearerParams = {})
 		    : name(name), domain(domain), bearerParams(bearerParams), flexiApiClient(flexiApiClient),
 		      flexiStatsClient(flexiStatsClient), accountsStore(std::move(accountsStore)) {}
 
 		std::string name{};
 		std::string domain{};
-		std::weak_ptr<bearer::Params> bearerParams{};
+		std::optional<bearer::Params> bearerParams{};
 		std::shared_ptr<flexiapi::FlexiApi> flexiApiClient{};
 		std::shared_ptr<flexiapi::FlexiStats> flexiStatsClient{};
 		std::optional<AccountsStore> accountsStore{};
@@ -92,7 +104,8 @@ public:
 		return !mSpaces.empty();
 	}
 
-	std::vector<std::pair<std::vector<std::string>, const bearer::Params>> getBearerParams() const;
+	std::vector<std::string> getDomains() const;
+	std::optional<bearer::Params> getBearerParams(const std::string& domain) const;
 
 private:
 	SpacesStore(const std::shared_ptr<sofiasip::SuRoot>& root) : mRoot(root) {}
@@ -102,7 +115,6 @@ private:
 
 	// Association: domain name --> Space.
 	std::unordered_map<std::string, Space> mSpaces{};
-	std::vector<std::shared_ptr<bearer::Params>> mBearerParams{};
 	std::unique_ptr<ISpacesDataManager> mSpacesDataManager{};
 	std::optional<FlexiApiConfig> mFlexiApiConfig{};
 	std::shared_ptr<sofiasip::SuRoot> mRoot;

@@ -51,6 +51,11 @@ public:
 
 	BearerAuth(const std::shared_ptr<sofiasip::SuRoot>& root, const Params& params, const RefreshDelays& refresh);
 
+	/**
+	 * The destructor handle all remaining token and the requests associated
+	 */
+	~BearerAuth() override;
+
 	std::string schemeType() const override;
 	void challenge(AuthStatus& as, const auth_challenger_t* ach) override;
 	/**

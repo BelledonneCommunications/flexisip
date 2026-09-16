@@ -29,10 +29,15 @@
 #include "flexiapi/config.hh"
 #include "flexisip/configmanager.hh"
 #include "http-mock/http-mock.hh"
+#include "override-static.hh"
+#include "sofia-sip/su_time.h"
 #include "utils/string-utils.hh"
 #include "utils/test-patterns/test.hh"
 #include "utils/test-suite.hh"
 #include "utils/tmp-dir.hh"
+
+extern void (*_su_time)(su_time_t* tv);
+extern su_time64_t (*_su_nanotime)(su_time64_t*);
 
 using namespace std;
 using namespace flexisip;
@@ -279,6 +284,183 @@ void createSpacesStoreWithFlexiapi() {
 	    .assert_passed();
 }
 
+class SpacesObserverTester : public SpacesObserver {
+public:
+	vector<string> getNewDomains() const {
+		return mNewDomains;
+	}
+
+	vector<string> getModifiedDomains() const {
+		return mModifiedDomains;
+	}
+	vector<string> getRemovedDomains() const {
+		return mRemovedDomains;
+	}
+
+	int getUpdateCount() const {
+		return mUpdateCnt;
+	}
+
+	void onSpacesUpdated(const std::vector<std::string>& newDomains,
+	                     const std::vector<std::string>& modifiedDomains,
+	                     const std::vector<std::string>& removedDomains) noexcept override {
+		++mUpdateCnt;
+
+		mNewDomains = newDomains;
+		ranges::sort(mNewDomains);
+		mModifiedDomains = modifiedDomains;
+		mRemovedDomains = removedDomains;
+		ranges::sort(mRemovedDomains);
+	}
+
+private:
+	int mUpdateCnt = 0;
+	vector<string> mNewDomains{};
+	vector<string> mModifiedDomains{};
+	vector<string> mRemovedDomains{};
+};
+
+int offset = 0;
+
+/**
+ * Check the notification sent by the spacesStore when spaces are updated
+ */
+void spacesObserver() {
+	// Override function to allow skipping time during the test
+	StaticOverride<void (*)(su_time_t*)> overriddenSuTime{_su_time, [](su_time_t* tv) { tv->tv_sec += offset; }};
+	StaticOverride<su_time64_t (*)(su_time64_t*)> overriddenNanoTime{
+	    _su_nanotime, [](su_time64_t* t) { return *t = *t + uint64_t(offset) * 1000000000; }};
+
+	// Http mock creation
+	constexpr auto apiPath = "/api/spaces";
+
+	http_mock::HttpMock server{apiPath};
+	nlohmann::json spaces = {
+	    {
+	        {"domain", "willbedeleted.org"},
+	        {"name", "willbedeleted"},
+	    },
+	    {
+	        {"domain", "wontbemodified.org"},
+	        {"name", "wontbemodified"},
+	        {
+	            "oidc_authentication_configuration",
+	            {
+	                {"realm", "somerealm"},
+	                {"authorization_server", "https://auth.server.org"},
+	                {"audience", "linphone"},
+	                {"sip_id_claim", "impp"},
+	            },
+	        },
+	    },
+	    {
+	        {"domain", "willbemodified.org"},
+	        {"name", "willbemodified"},
+	        {
+	            "oidc_authentication_configuration",
+	            {
+	                {"realm", "somerealm"},
+	                {"authorization_server", "https://auth.server.org"},
+	                {"audience", "linphone"},
+	                {"sip_id_claim", "impp"},
+	            },
+	        },
+	    },
+	};
+
+	BC_HARD_ASSERT_TRUE(server.addResponseToGET(apiPath, spaces.dump()));
+	const auto port = server.serveAsync();
+
+	// SpacesStore creation
+	const auto cfg = make_shared<ConfigManager>();
+	cfg->getRoot()->get<GenericStruct>("global::domains")->get<ConfigString>("domains-configuration")->set("flexiapi");
+
+	auto flexiapiSection = cfg->getRoot()->get<GenericStruct>("global::flexiapi");
+	flexiapiSection->get<ConfigDuration<chrono::minutes>>("spaces-refresh-delay")->set("1min");
+	flexiapiSection->get<ConfigString>("url")->set("https://127.0.0.1:" + to_string(port));
+	flexiapiSection->get<ConfigString>("api-key")->set("my-api-key");
+
+	auto sofiaRoot = make_shared<sofiasip::SuRoot>();
+	auto http2Client = flexiapi::createClient(cfg, *sofiaRoot);
+	const auto spacesStore = SpacesStore::make(sofiaRoot, cfg, http2Client);
+
+	// Observer creation
+	auto observer = make_shared<SpacesObserverTester>(SpacesObserverTester());
+	spacesStore->addObserver(observer);
+
+	// Check spaces at spacesStore creation
+	CoreAssert asserter{sofiaRoot};
+	auto expectedNewDomains = vector<string>{"willbedeleted.org", "willbemodified.org", "wontbemodified.org"};
+	ranges::sort(expectedNewDomains);
+	asserter
+	    .iterateUpTo(
+	        10,
+	        [&observer, expectedNewDomains] {
+		        FAIL_IF(observer->getUpdateCount() != 1);
+		        FAIL_IF(observer->getNewDomains() != expectedNewDomains);
+		        FAIL_IF(!observer->getModifiedDomains().empty());
+		        FAIL_IF(!observer->getRemovedDomains().empty());
+		        return ASSERTION_PASSED();
+	        },
+	        200ms)
+	    .hard_assert_passed();
+
+	// Update domains on the mock server
+	spaces = {
+	    {
+	        {"domain", "newdomain.org"},
+	        {"name", "newdomain"},
+	    },
+	    {
+	        {"domain", "wontbemodified.org"},
+	        {"name", "wontbemodified"},
+	        {
+	            "oidc_authentication_configuration",
+	            {
+	                {"realm", "somerealm"},
+	                {"authorization_server", "https://auth.server.org"},
+	                {"audience", "linphone"},
+	                {"sip_id_claim", "impp"},
+	            },
+	        },
+	    },
+	    {
+	        {"domain", "willbemodified.org"},
+	        {"name", "willbemodified"},
+	        {
+	            "oidc_authentication_configuration",
+	            {
+	                {"realm", "anewrealm"},
+	                {"authorization_server", "https://auth.server.org"},
+	                {"audience", "linphone"},
+	                {"sip_id_claim", "impp"},
+	            },
+	        },
+	    },
+	};
+	BC_HARD_ASSERT_TRUE(server.addResponseToGET(apiPath, spaces.dump()));
+
+	// Skip 61 seconds to have the FamDataManager asks for the spaces again
+	offset = 61;
+
+	// Check received spaces
+	expectedNewDomains = vector<string>{"newdomain.org"};
+	auto expectedModifiedDomains = vector<string>{"willbemodified.org"};
+	auto expectedRemovedDomains = vector<string>{"willbedeleted.org"};
+	asserter
+	    .iterateUpTo(
+	        10,
+	        [&observer, &expectedNewDomains, &expectedModifiedDomains, &expectedRemovedDomains] {
+		        FAIL_IF(observer->getUpdateCount() != 2);
+		        FAIL_IF(observer->getNewDomains() != expectedNewDomains);
+		        FAIL_IF(observer->getModifiedDomains() != expectedModifiedDomains);
+		        FAIL_IF(observer->getRemovedDomains() != expectedRemovedDomains);
+		        return ASSERTION_PASSED();
+	        },
+	        200ms)
+	    .hard_assert_passed();
+}
+
 const TestSuite kSuite = {
     "SpacesStore",
     {
@@ -288,6 +470,7 @@ const TestSuite kSuite = {
         CLASSY_TEST(createSpacesStoreInvalidJson),
         CLASSY_TEST(createSpacesStoreInvalidJsonSchema),
         CLASSY_TEST(createSpacesStoreWithFlexiapi),
+        CLASSY_TEST(spacesObserver),
     },
 };
 } // namespace

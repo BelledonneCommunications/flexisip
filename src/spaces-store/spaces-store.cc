@@ -29,6 +29,7 @@
 #include "spaces-store/spaces/spaces-data-manager.hh"
 #include "spaces/fam-spaces-data.hh"
 #include "spaces/file-spaces-data.hh"
+#include "utils/string-utils.hh"
 #include "utils/url/http-url-error.hh"
 
 using namespace std;
@@ -156,10 +157,10 @@ void checkBearerConfigConflict(const std::shared_ptr<ConfigManager>& cfg) {
 	if (!mc->get<ConfigString>("public-key-location")->read().empty()) throwConflictDetected();
 }
 
-std::shared_ptr<bearer::Params> makeBearerParams(const std::shared_ptr<ConfigManager>& cfg) {
+std::optional<bearer::Params> makeBearerParams(const std::shared_ptr<ConfigManager>& cfg) {
 	const auto* mc = cfg->getRoot()->getModuleSectionByRole("AuthOpenIDConnect");
 	if (mc->get<ConfigBoolean>("enabled")->read() == false) {
-		return nullptr;
+		return std::nullopt;
 	}
 
 	checkBearerConfigConflict(cfg);
@@ -209,7 +210,7 @@ std::shared_ptr<bearer::Params> makeBearerParams(const std::shared_ptr<ConfigMan
 		bearer.key = loadPemKey(readMandatoryString("public-key-location"));
 	}
 
-	return make_shared<bearer::Params>(std::move(bearer));
+	return make_optional(bearer);
 }
 
 std::unique_ptr<ISpacesDataManager>
@@ -295,19 +296,18 @@ std::shared_ptr<SpacesStore> SpacesStore::make(const std::shared_ptr<sofiasip::S
 		if (hasSpacesData) {
 			auto spacesStore = shared_ptr<SpacesStore>{new SpacesStore(root)};
 			spacesStore->mGlobalFlexiApiClient = flexiApiClient;
-			spacesStore->mBearerParams = {legacy::makeBearerParams(cfg)};
+			auto bearerParameters = legacy::makeBearerParams(cfg);
 			auto dataManager = legacy::makeSpacesDataManager(
 			    root, cfg, flexiApiClient,
-			    [maybeSpacesStore = weak_ptr(spacesStore)](const std::vector<flexiapi::Space>& spaces) {
+			    [maybeSpacesStore = weak_ptr(spacesStore),
+			     bearerParameters = bearerParameters](const std::vector<flexiapi::Space>& spaces) {
 				    if (const auto store = maybeSpacesStore.lock()) {
 					    for (const auto& space : spaces) {
-						    store->mSpaces.emplace(space.domain,
-						                           Space{
-						                               space.name,
-						                               space.domain,
-						                               store->mBearerParams.empty() ? weak_ptr<bearer::Params>{}
-						                                                            : store->mBearerParams.front(),
-						                           });
+						    store->mSpaces.emplace(space.domain, Space{
+						                                             space.name,
+						                                             space.domain,
+						                                             bearerParameters,
+						                                         });
 					    }
 				    }
 			    });
@@ -393,38 +393,57 @@ std::weak_ptr<flexiapi::FlexiStats> SpacesStore::getFlexiStatsClient(const std::
 	return hasDomain(domain) ? mSpaces[domain].flexiStatsClient : std::weak_ptr<flexiapi::FlexiStats>();
 }
 
-std::vector<std::pair<std::vector<std::string>, const bearer::Params>> SpacesStore::getBearerParams() const {
-	vector<pair<vector<string>, const bearer::Params>> params{};
+std::vector<std::string> SpacesStore::getDomains() const {
+	const auto keys = std::views::keys(mSpaces);
+	return {keys.begin(), keys.end()};
+}
 
-	for (const auto& bearerParams : mBearerParams) {
-		vector<string> domains{};
-		for (const auto& [domain, space] : mSpaces) {
-			if (space.bearerParams.lock() == bearerParams) domains.push_back(domain);
-		}
-
-		params.emplace_back(std::move(domains), *bearerParams);
-	}
-
-	return params;
+std::optional<bearer::Params> SpacesStore::getBearerParams(const std::string& domain) const {
+	return hasDomain(domain) ? mSpaces.at(domain).bearerParams : nullopt;
 }
 
 void SpacesStore::onSpacesChanged(const std::vector<flexiapi::Space>& spaces) {
-	mBearerParams.clear();
+	std::vector<string> newSpaces{};
+	std::vector<string> modifiedSpaces{};
+	std::vector<string> receivedSpaces{};
 
 	for (const auto& space : spaces) {
+		receivedSpaces.emplace_back(space.domain);
 		if (!hasDomain(space.domain)) {
 			createSpace(space);
+			newSpaces.emplace_back(space.domain);
 			continue;
 		}
+
 		auto& currentSpace = mSpaces[space.domain];
-		auto currentRealm = currentSpace.bearerParams.lock();
+		if (currentSpace.bearerParams.has_value() && !space.oidc_authentication_configuration.has_value()) {
+			currentSpace.bearerParams = nullopt;
+			modifiedSpaces.emplace_back(space.domain);
+		}
 		if (space.oidc_authentication_configuration.has_value()) {
-			auto bearerParams = extractBearerParamsFromFlexiapi(space.oidc_authentication_configuration.value());
-			if (bearerParams != *currentRealm) {
-				currentSpace.bearerParams = make_shared<bearer::Params>(bearerParams);
+			auto newParams = extractBearerParamsFromFlexiapi(space.oidc_authentication_configuration.value());
+			if (!currentSpace.bearerParams.has_value() || currentSpace.bearerParams.value() != newParams) {
+				currentSpace.bearerParams = make_optional(newParams);
+				modifiedSpaces.emplace_back(space.domain);
 			}
 		}
 	}
+	vector<string> removedSpaces{};
+	for (auto it = mSpaces.begin(); it != mSpaces.end();) {
+		if (std::ranges::find(receivedSpaces, it->first) == receivedSpaces.end()) {
+			removedSpaces.emplace_back(it->first);
+			it = mSpaces.erase(it);
+		} else {
+			++it;
+		}
+	}
+
+	static constexpr auto kDelimitator = ", ";
+	if (!newSpaces.empty()) LOGD << "New spaces: " << string_utils::join(newSpaces, 0, kDelimitator);
+	if (!modifiedSpaces.empty()) LOGD << "Modified spaces: " << string_utils::join(modifiedSpaces, 0, kDelimitator);
+	if (!removedSpaces.empty()) LOGD << "Removed spaces: " << string_utils::join(removedSpaces, 0, kDelimitator);
+
+	notify([&](auto& aObserver) { aObserver.onSpacesUpdated(newSpaces, modifiedSpaces, removedSpaces); });
 }
 
 void SpacesStore::createSpace(const flexiapi::Space& space) {
@@ -453,17 +472,9 @@ void SpacesStore::createSpace(const flexiapi::Space& space) {
 	}
 
 	if (space.accounts.has_value()) accountsStore.emplace(space.accounts.value());
-	shared_ptr<bearer::Params> bearerParams{};
+	optional<bearer::Params> bearerParams{};
 	if (space.oidc_authentication_configuration.has_value()) {
-		auto flexiApiBearerParams = extractBearerParamsFromFlexiapi(space.oidc_authentication_configuration.value());
-		const auto bearerParamsIt = find_if(mBearerParams.begin(), mBearerParams.end(), [&](const auto& bearerParams) {
-			return *bearerParams == flexiApiBearerParams;
-		});
-		if (bearerParamsIt != mBearerParams.end()) {
-			bearerParams = *bearerParamsIt;
-		} else {
-			bearerParams = mBearerParams.emplace_back(make_shared<bearer::Params>(flexiApiBearerParams));
-		}
+		bearerParams = make_optional(extractBearerParamsFromFlexiapi(space.oidc_authentication_configuration.value()));
 	}
 
 	mSpaces.emplace(space.domain, Space{space.name, space.domain, flexiApiClient, flexiStatsClient,

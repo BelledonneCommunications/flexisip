@@ -55,6 +55,9 @@ Group changes to describe their impact on the project, as follows:
     limited to 408, 486 and 603), and its default value now also diverts on 480: `408 480 486 603`.
   - **Authorization:**
     - Parameter `auth-domains` is now empty (instead of `localhost`).
+  - **AuthOpenIDConnect:**
+    - The authentication configuration can now be different for each handled domain. The configuration can be set using
+      the SpacesStore file or the Flexisip Account Manager.
   - **Registrar:** 
     - Parameters defined in `unique-id-parameters` are not removed anymore from the contact URI if
       `reg-on-response=true` and `enable-gruu=false`.
@@ -69,7 +72,7 @@ Group changes to describe their impact on the project, as follows:
   - **Authorization:**
     - Parameters `auth-domains-mode` and `auth-domains` are deprecated. Use `global::domains/domains-configuration`
       instead.
-    - Parameter `accounts-refresh-delay` is deprecated. Use `global::domains/refresh-delay` instead.
+    - Parameter `accounts-refresh-delay` is deprecated. Use `global::flexiapi/spaces-refresh-delay` instead.
   - **AuthOpenIDConnect:** Parameters `authorization-server`, `public-key-type`, `public-key-location`, `realm`,
     `audience`, `sip-id-claim`, and `scope` are deprecated. Use `global::domains/domains-configuration` instead.
 

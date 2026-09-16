@@ -18,11 +18,11 @@
 
 #include "fam-spaces-data.hh"
 
+#include <string>
+
 #include "flexiapi/endpoints.hh"
 #include "flexiapi/schemas/space/space-json.hh"
 #include "flexiapi/schemas/space/space.hh"
-
-#include <string>
 
 using namespace std;
 
