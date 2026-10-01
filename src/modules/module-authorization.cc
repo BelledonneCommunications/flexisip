@@ -188,7 +188,9 @@ unique_ptr<RequestSipEvent> ModuleAuthorization::onRequest(unique_ptr<RequestSip
 	// Stateful transaction state, for example an ACK will be linked to the corresponding INVITE by nta
 	ev->createIncomingTransaction();
 
-	LOGD << "Checking asserted identities";
+	if (!authResult.challenges.empty()) {
+		LOGD << "Checking asserted identities";
+	}
 
 	bool hasTimeoutResult{};
 	for (const auto& challenge : authResult.challenges) {
@@ -225,6 +227,7 @@ unique_ptr<RequestSipEvent> ModuleAuthorization::onRequest(unique_ptr<RequestSip
 		return {};
 	}
 	// when no challenge available
+	LOGD << "No challenge available";
 	ev->reply(SIP_403_FORBIDDEN, SIPTAG_SERVER_STR(getAgent()->getServerString()), TAG_END());
 	return {};
 }
