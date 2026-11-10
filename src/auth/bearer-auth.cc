@@ -357,7 +357,7 @@ BearerAuth::KeyStore::KeyStore(const shared_ptr<sofiasip::SuRoot>& root,
                                function<void()>&& refreshCallback)
     : mKeyType{params.keyType}, mIssuer{params.issuer}, mHttpClient{root},
       mWellKnownRefreshTimer{root, refresh.wellKnownRefreshDelay}, mJWKSRefreshTimer{root, refresh.jwksRefreshDelay},
-      mProcessPendingTokens{std::move(refreshCallback)} {
+      mWellKnownRetryDelay{refresh.wellKnownRetryDelay}, mProcessPendingTokens{std::move(refreshCallback)} {
 	switch (mKeyType) {
 		case PubKeyType::file: {
 			updateKeys({{kDefaultKid, {.key = params.key, .algo = kRS256}}});
