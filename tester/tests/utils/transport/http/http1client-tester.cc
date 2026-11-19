@@ -28,7 +28,7 @@ using namespace flexisip::tester;
 namespace {
 void getLowVolumeData() {
 	auto root = std::make_shared<sofiasip::SuRoot>();
-	http_mock::Http1Srv httpSvr(root);
+	http_mock::Http1Srv httpSvr(root, http_mock::Protocol::Http);
 	std::string body{"body"};
 	auto url = httpSvr.addPage("/TEST", body);
 	BC_HARD_ASSERT(!url.empty());
@@ -50,7 +50,7 @@ void getLowVolumeData() {
 
 void getHighVolumeData() {
 	auto root = std::make_shared<sofiasip::SuRoot>();
-	http_mock::Http1Srv httpSvr(root);
+	http_mock::Http1Srv httpSvr(root, http_mock::Protocol::Http);
 	std::string body{};
 	auto experimentalValueToGenerateFragmentedMessage = 99000;
 	body.resize(experimentalValueToGenerateFragmentedMessage, 'x');
@@ -76,7 +76,7 @@ void getHighVolumeData() {
 // ensure the callback is called with empty data when status is not 200
 void callbackOnFailure() {
 	auto root = std::make_shared<sofiasip::SuRoot>();
-	http_mock::Http1Srv httpSvr(root);
+	http_mock::Http1Srv httpSvr(root, http_mock::Protocol::Http);
 
 	Http1Client httpClient(root);
 	bool receivedResponse = false;

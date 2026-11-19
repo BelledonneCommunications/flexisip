@@ -274,7 +274,7 @@ void bearerAuthWithWellknown() {
 	auto root = std::make_shared<sofiasip::SuRoot>();
 
 	// mock an authorization server
-	http_mock::Http1Srv httpSvr(root);
+	http_mock::Http1Srv httpSvr(root, http_mock::Protocol::Http);
 	const auto realm = "testRealm";
 	const auto issuer = httpSvr.getUrl() + "/TEST";
 
@@ -369,7 +369,7 @@ void bearerAuthWithExpiredCert() {
 	auto root = std::make_shared<sofiasip::SuRoot>();
 
 	// mock an authorization server
-	http_mock::Http1Srv httpSvr(root);
+	http_mock::Http1Srv httpSvr(root, http_mock::Protocol::Http);
 	const auto realm = "testRealm";
 	const auto issuer = httpSvr.getUrl() + "/TEST";
 

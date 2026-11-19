@@ -25,6 +25,8 @@
 #include "flexisip/sofia-wrapper/home.hh"
 #include "flexisip/utils/sip-uri.hh"
 
+using namespace std;
+
 namespace flexisip::tester::http_mock {
 namespace {
 std::string getUrlStr(nth_site_t* site) {
@@ -32,12 +34,13 @@ std::string getUrlStr(nth_site_t* site) {
 }
 } // namespace
 
-Http1Srv::Http1Srv(const std::shared_ptr<sofiasip::SuRoot>& root) : mRoot{root} {
+Http1Srv::Http1Srv(const std::shared_ptr<sofiasip::SuRoot>& root, Protocol protocol) : mRoot{root} {
 	auto cb = [](nth_site_magic_t*, nth_site_t*, nth_request_t* req, http_t const*, char const*) {
 		nth_request_treply(req, HTTP_405_NOT_ALLOWED, HTTPTAG_ALLOW_STR("GET"), TAG_END());
 		return 405;
 	};
-	mSite.reset(nth_site_create(nullptr, cb, this, reinterpret_cast<const url_string_t*>("http://127.0.0.1:0"),
+	const auto serverUrl = (protocol == Protocol::Https ? "https"s : "http") + "://127.0.0.1:0";
+	mSite.reset(nth_site_create(nullptr, cb, this, reinterpret_cast<const url_string_t*>(serverUrl.c_str()),
 	                            NTHTAG_ROOT(mRoot->getCPtr()), TAG_END()));
 
 	// the port was set to 0 on creation, replace it whith the port actually used

@@ -359,7 +359,7 @@ void bearerMsgOfAToB() {
 void rejectRequestOnTimeout() {
 	auto root = std::make_shared<sofiasip::SuRoot>();
 	// mock an authorization server
-	http_mock::Http1Srv httpSvr(root);
+	http_mock::Http1Srv httpSvr(root, http_mock::Protocol::Https);
 
 	// Simulate an authorization server without providing a page for downloading certificates.
 	const auto issuer = httpSvr.getUrl() + "/TEST";

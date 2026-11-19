@@ -28,13 +28,15 @@
 
 namespace flexisip::tester::http_mock {
 
+enum class Protocol { Http, Https };
+
 /**
  * A simple HTTP1.1 server on localhost
  * Support GET request
  */
 class Http1Srv {
 public:
-	explicit Http1Srv(const std::shared_ptr<sofiasip::SuRoot>& root);
+	explicit Http1Srv(const std::shared_ptr<sofiasip::SuRoot>& root, Protocol protocol);
 
 	std::string getUrl();
 

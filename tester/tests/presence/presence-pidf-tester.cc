@@ -183,7 +183,7 @@ public:
 	void testExec() override {
 		auto rootThread = BackgroundThread([this](const atomic_bool& running) {
 			auto root = make_shared<sofiasip::SuRoot>();
-			http_mock::Http1Srv server{root};
+			http_mock::Http1Srv server{root, http_mock::Protocol::Http};
 			server.addPage("/resource-lists", "200 Ok");
 			mRequestUrl = server.getUrl();
 
