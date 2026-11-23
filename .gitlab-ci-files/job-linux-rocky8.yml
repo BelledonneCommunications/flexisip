@@ -35,18 +35,16 @@ job-rocky8-ninja-gcc:
     - .job-ninja-gcc
     - .rocky8-image-variables
     - .rules-manual
+    - .tester-artifacts
   variables:
     LSAN_SUPPRESSIONS_FILE_PATH: "../../sanitizer_ignore_rocky8.txt"
-    CMAKE_OPTIONS: ${ROCKY8_CMAKE_OPTIONS} -DENABLE_RECOVERY_FOR_UBSAN=ON
+    CMAKE_OPTIONS: ${ROCKY8_CMAKE_OPTIONS_UNIT_TESTS} -DENABLE_RECOVERY_FOR_UBSAN=ON
 
 job-rocky8-ninja-clang:
   extends:
     - .job-ninja-clang
     - .rocky8-image-variables
     - .rules-manual
-    - .tester-artifacts
-  variables:
-    CMAKE_OPTIONS: ${ROCKY8_CMAKE_OPTIONS_UNIT_TESTS}
 
 #################################################
 # UNIT TESTS
@@ -58,7 +56,7 @@ job-rocky8-unit-test:
     - .rocky8-image-variables
     - .rules-manual
   needs:
-    - job-rocky8-ninja-clang
+    - job-rocky8-ninja-gcc
   variables:
     LSAN_SUPPRESSIONS_FILE_PATH: "./sanitizer_ignore_rocky8.txt"
 
@@ -77,7 +75,7 @@ job-rocky8-rpm:
     - job: job-rocky8-unit-test
       optional: true
       artifacts: false
-    - job: job-rocky8-ninja-clang
+    - job: job-rocky8-ninja-gcc
       optional: true
       artifacts: false
 

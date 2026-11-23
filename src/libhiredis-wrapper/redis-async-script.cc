@@ -24,6 +24,7 @@
 
 #include "libhiredis-wrapper/redis-args-packer.hh"
 #include "libhiredis-wrapper/redis-reply.hh"
+#include "utils/string-utils.hh"
 #include "utils/variant-utils.hh"
 
 namespace flexisip::redis::async {
@@ -39,7 +40,7 @@ void Script::call(const Session::Ready& session,
 	                               this](Session& session, Reply reply) mutable {
 		bool loaded = true;
 		if (const auto* err = std::get_if<reply::Error>(&reply)) {
-			if (*err == "NOSCRIPT No matching script. Please use EVAL.") loaded = false;
+			if (string_utils::startsWith(*err, "NOSCRIPT")) loaded = false;
 		}
 		if (loaded) {
 			callback(session, std::move(reply));

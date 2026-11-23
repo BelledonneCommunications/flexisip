@@ -1,0 +1,133 @@
+variables:
+  ROCKY10_CMAKE_OPTIONS: -DINTERNAL_LIBHIREDIS=ON
+  ROCKY10_CMAKE_OPTIONS_UNIT_TESTS: ${ROCKY10_CMAKE_OPTIONS} -DENABLE_UNIT_TESTS=ON -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON
+
+.rocky10-image-variables:
+  image:
+    name: gitlab.linphone.org:4567/bc/public/flexisip/bc-dev-rocky10:$ROCKY_10_IMAGE_VERSION
+  variables:
+    CMAKE_OPTIONS: ${ROCKY10_CMAKE_OPTIONS}
+
+#################################################
+# Makefile
+#################################################
+
+job-rocky10-makefile-gcc:
+  extends:
+    - .job-makefile-gcc
+    - .rocky10-image-variables
+
+job-rocky10-makefile-clang:
+  extends:
+    - .job-makefile-clang
+    - .rocky10-image-variables
+
+#################################################
+# Ninja
+#################################################
+
+job-rocky10-ninja-gcc:
+  extends:
+    - .job-ninja-gcc
+    - .rocky10-image-variables
+    - .rules-dev
+    - .tester-artifacts
+  variables:
+    CMAKE_OPTIONS: ${ROCKY10_CMAKE_OPTIONS_UNIT_TESTS}
+
+job-rocky10-ninja-clang:
+  extends:
+    - .job-ninja-clang
+    - .rocky10-image-variables
+    - .rules-manual
+
+job-rocky10-ninja-clang-nosoci:
+  extends:
+    - .job-ninja-clang
+    - .rocky10-image-variables
+    - .rules-dev
+    - .tester-artifacts
+  variables:
+    CMAKE_OPTIONS: ${ROCKY10_CMAKE_OPTIONS_UNIT_TESTS} -DENABLE_SOCI=OFF
+
+#################################################
+# UNIT TESTS
+#################################################
+
+job-rocky10-unit-test:
+  extends:
+    - .unit-test
+    - .rocky10-image-variables
+  needs:
+    - job-rocky10-ninja-gcc
+
+job-rocky10-unit-test-nosoci:
+  extends:
+    - job-rocky10-unit-test
+  needs:
+    - job-rocky10-ninja-clang-nosoci
+
+#################################################
+# XWiki reference documentation
+#################################################
+
+job-rocky10-xwiki-doc-deploy:
+  stage: deploy 🚀
+  tags: [ "docker-flat" ]
+  extends:
+    - .rules-deploy  # ⚠ See `rules.yml`
+    - .rocky10-image-variables
+    - .linux-enable-gcc-toolset
+  dependencies: []
+  script:
+    - prefix=/opt/belledonne-communications
+    - builddir=wikiBuild
+    - sudo mkdir -p $prefix
+    - sudo chown bc:bc $prefix
+    - mkdir $builddir
+    - cmake -S . -B $builddir -G Ninja -DCMAKE_INSTALL_PREFIX=$prefix -DCMAKE_PREFIX_PATH=$prefix $DEFAULT_CMAKE_OPTIONS $CMAKE_OPTIONS
+    - cmake --build $builddir
+    - /usr/bin/python3 ./doc/xw.py --flexisip-binary $builddir/bin/flexisip -H $XWIKI_HOSTNAME -u $XWIKI_USERNAME -p $XWIKI_PASSWORD
+
+#################################################
+# RPM
+#################################################
+
+job-rocky10-rpm:
+  extends:
+    - .job-linux-rpm
+    - .rocky10-image-variables
+  needs:
+    - job: job-rocky10-unit-test
+      optional: true
+      artifacts: false
+    - job: job-rocky10-unit-test-nosoci
+      optional: true
+      artifacts: false
+    - job: job-rocky10-ninja-gcc
+      optional: true
+      artifacts: false
+
+# Test installation of the RPM package, check its feature list and files permissions
+job-rocky10-rpm-check-package:
+  stage: check-package 📤
+  tags: [ "docker-flat" ]
+  image: rockylinux/rockylinux:10
+  rules:
+    - !reference [job-rocky10-rpm, rules]
+  needs:
+    - job: job-rocky10-rpm
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - !reference [.job-rpm-check-package, script]
+
+job-rocky10-rpm-deploy:
+  extends:
+    - .job-deploy
+    - .rocky10-image-variables
+  dependencies:
+    - job-rocky10-rpm
+  variables:
+    DISTRIB: rockylinux
+    RELEASE: 10

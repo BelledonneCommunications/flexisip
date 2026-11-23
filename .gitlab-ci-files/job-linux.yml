@@ -26,7 +26,9 @@
 
 .enable-gcc-toolset: &enable-gcc-toolset
   - |
-    if [[ -f /opt/rh/gcc-toolset-15/enable ]]; then
+    if [[ -f /usr/lib/gcc-toolset/16-env.source ]]; then
+      source /usr/lib/gcc-toolset/16-env.source
+    elif [[ -f /opt/rh/gcc-toolset-15/enable ]]; then
       source /opt/rh/gcc-toolset-15/enable
     elif [[ -f /opt/rh/gcc-toolset-14/enable ]]; then
       source /opt/rh/gcc-toolset-14/enable

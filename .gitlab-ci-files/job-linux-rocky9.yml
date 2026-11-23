@@ -31,25 +31,16 @@ job-rocky9-ninja-gcc:
   extends:
     - .job-ninja-gcc
     - .rocky9-image-variables
-    - .rules-dev
-    - .tester-artifacts
-  variables:
-    CMAKE_OPTIONS: ${ROCKY9_CMAKE_OPTIONS_UNIT_TESTS}
+    - .rules-manual
 
 job-rocky9-ninja-clang:
   extends:
     - .job-ninja-clang
     - .rocky9-image-variables
     - .rules-manual
-
-job-rocky9-ninja-clang-nosoci:
-  extends:
-    - .job-ninja-clang
-    - .rocky9-image-variables
-    - .rules-dev
     - .tester-artifacts
   variables:
-    CMAKE_OPTIONS: ${ROCKY9_CMAKE_OPTIONS_UNIT_TESTS} -DENABLE_SOCI=OFF
+    CMAKE_OPTIONS: ${ROCKY9_CMAKE_OPTIONS_UNIT_TESTS}
 
 #################################################
 # UNIT TESTS
@@ -60,35 +51,7 @@ job-rocky9-unit-test:
     - .unit-test
     - .rocky9-image-variables
   needs:
-    - job-rocky9-ninja-gcc
-
-job-rocky9-unit-test-nosoci:
-  extends:
-    - job-rocky9-unit-test
-  needs:
-    - job-rocky9-ninja-clang-nosoci
-
-#################################################
-# XWiki reference documentation
-#################################################
-
-job-rocky9-xwiki-doc-deploy:
-  stage: deploy 🚀
-  tags: [ "docker-flat" ]
-  extends:
-    - .rules-deploy  # ⚠ See `rules.yml`
-    - .rocky9-image-variables
-    - .linux-enable-gcc-toolset
-  dependencies: []
-  script:
-    - prefix=/opt/belledonne-communications
-    - builddir=wikiBuild
-    - sudo mkdir -p $prefix
-    - sudo chown bc:bc $prefix
-    - mkdir $builddir
-    - cmake -S . -B $builddir -G Ninja -DCMAKE_INSTALL_PREFIX=$prefix -DCMAKE_PREFIX_PATH=$prefix $DEFAULT_CMAKE_OPTIONS $CMAKE_OPTIONS
-    - cmake --build $builddir
-    - /usr/bin/python3 ./doc/xw.py --flexisip-binary $builddir/bin/flexisip -H $XWIKI_HOSTNAME -u $XWIKI_USERNAME -p $XWIKI_PASSWORD
+    - job-rocky9-ninja-clang
 
 #################################################
 # RPM
@@ -102,10 +65,7 @@ job-rocky9-rpm:
     - job: job-rocky9-unit-test
       optional: true
       artifacts: false
-    - job: job-rocky9-unit-test-nosoci
-      optional: true
-      artifacts: false
-    - job: job-rocky9-ninja-gcc
+    - job: job-rocky9-ninja-clang
       optional: true
       artifacts: false
 

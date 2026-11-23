@@ -45,7 +45,7 @@ set(FLEXISIP_ROOT_DIR "${CMAKE_SOURCE_DIR}")
 set(FLEXISIP_BIN_DIR "${CMAKE_BINARY_DIR}")
 set(FLEXISIP_TESTER_DATA_SRCDIR "${CMAKE_CURRENT_SOURCE_DIR}")
 
-find_program(REDIS_SERVER_EXEC NAMES redis-server REQUIRED)
+find_program(REDIS_SERVER_EXEC NAMES valkey-server redis-server REQUIRED)
 
 # Search first for mariadb
 find_program(MYSQL_SERVER_EXEC NAMES mariadbd

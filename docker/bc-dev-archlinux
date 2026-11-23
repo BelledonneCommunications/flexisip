@@ -1,5 +1,5 @@
 ###############################################################################
-# Dockerfile used to make gitlab.linphone.org:4567/bc/public/flexisip/bc-dev-archlinux:20261119_redis_72
+# Dockerfile used to make gitlab.linphone.org:4567/bc/public/flexisip/bc-dev-archlinux:20261126_switch_to_valkey
 ###############################################################################
 
 FROM archlinux:base
@@ -52,21 +52,11 @@ RUN pacman --noconfirm --noprogressbar --sync --refresh --sysupgrade \
       # Dependencies of the B2BUA (and video tests)
         libvpx \
       # Test dependencies
+        valkey \
         boost \
         squid \
   # Clean package cache
  && pacman --noconfirm -Scc
-
-# Arch only ships valkey (which replaced the redis package): build the real
-# Redis server from source instead, so the tests run against the same server
-# major version as the other distro images. Redis 7.2 is BSD-3-Clause licensed.
-ARG REDIS_VERSION=7.2.17
-RUN curl -fsSL -o /tmp/redis.tar.gz https://download.redis.io/releases/redis-${REDIS_VERSION}.tar.gz \
- && echo "07c679c013fd82513299733bddf91999bbbc830351ec9ea985a533b09a595d76  /tmp/redis.tar.gz" | sha256sum -c - \
- && tar -xzf /tmp/redis.tar.gz -C /tmp \
- && make -C /tmp/redis-${REDIS_VERSION} -j"$(nproc)" BUILD_TLS=yes \
- && make -C /tmp/redis-${REDIS_VERSION} install \
- && rm -rf /tmp/redis*
 
 # Configure user bc
 RUN useradd -m -s /bin/bash bc && \
@@ -75,8 +65,6 @@ RUN useradd -m -s /bin/bash bc && \
 
 USER bc
 WORKDIR /home/bc
-ENTRYPOINT /bin/bash
-CMD "--login"
 
 RUN sudo pacman --noconfirm --noprogressbar --sync \
     # Build-time dependencies of AUR packages
@@ -110,6 +98,5 @@ RUN git config --global --add safe.directory *
 #
 # export CC=gcc
 # export CXX=g++
-# export BUILD_DIR_NAME="build.archlinux"
-# cmake -S . -B ./$BUILD_DIR_NAME -G "Ninja" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_INSTALL_PREFIX="$PWD/$BUILD_DIR_NAME/install" -DENABLE_UNIT_TESTS=ON
-# cmake --build . --target install
+# cmake -S . -B ./build.archlinux -G "Ninja" --preset tests-with-sanitizer -DENABLE_MDNS=OFF -DENABLE_REDIS_TLS=OFF
+# cmake --build .

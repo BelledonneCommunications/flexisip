@@ -143,8 +143,14 @@ if("RPM" IN_LIST CPACK_GENERATOR)
 		"'${CPACK_RPM_BUILD_SOURCE_DIRS_PREFIX}/src_0' in the binary files."
 	)
 
-	# Ensure we use python3.
-	set(CPACK_RPM_SPEC_MORE_DEFINE "%global __python %{__python3}")
+	# Keep the 'check-rpaths' brp script (enabled by default on RedHat distributions >= 10) but allow
+	# only the "invalid" RPATH class (0x0002): absolute RPATHs outside the standard system library
+	# directories. Such RPATHs are legitimate here: the package files are installed in a self-contained
+	# directory (/opt/belledonne-communications) whose libraries are resolved through RPATHs.
+	string(CONCAT CPACK_RPM_SPEC_MORE_DEFINE
+		"%global __python %{__python3}" "\n" # Ensure we use python3.
+		"%global __brp_check_rpaths QA_RPATHS=0x0002 /usr/lib/rpm/check-rpaths"
+	)
 
 	### RPM Cpack generator limitation: the length of "${CPACK_RPM_BUILD_SOURCE_DIRS_PREFIX}/src_0"
 	### must not be longer than ${PROJECT_SOURCE_DIR}

@@ -18,7 +18,6 @@
 
 #include "libhiredis-wrapper/replication/redis-client.hh"
 
-#include "utils/bc-utils.hh"
 #include "utils/core-assert.hh"
 #include "utils/override-static.hh"
 #include "utils/redis-sync-access.hh"
@@ -71,22 +70,20 @@ void autoReconnectToMaster() {
 		const auto& response = controlSession.command("AUTH %s", auth.password.c_str());
 		BC_HARD_ASSERT_CPP_EQUAL(response->type, REDIS_REPLY_STATUS);
 		BC_HARD_ASSERT_CPP_EQUAL(response->str, "OK"sv);
-		std::ignore = asserter
-		                  .iterateUpTo(
-		                      10,
-		                      [&controlSession] {
-			                      const auto& response = controlSession.command("INFO replication");
-			                      FAIL_IF(response->type != REDIS_REPLY_STRING);
-			                      const auto& info = string_view(response->str);
-			                      constexpr auto fieldName = "master_link_status:"sv;
-			                      const auto index = info.find(fieldName);
-			                      FAIL_IF(index == info.npos);
-			                      constexpr auto expectedStatus = "up"sv;
-			                      return LOOP_ASSERTION(info.substr(index + fieldName.size(), expectedStatus.size()) ==
-			                                            expectedStatus);
-		                      },
-		                      200ms)
-		                  .assert_passed();
+		asserter
+		    .waitUntil(2s,
+		               [&controlSession] {
+			               const auto& response = controlSession.command("INFO replication");
+			               FAIL_IF(response->type != REDIS_REPLY_STRING);
+			               const auto& info = string_view(response->str);
+			               constexpr auto fieldName = "master_link_status:"sv;
+			               const auto index = info.find(fieldName);
+			               FAIL_IF(index == info.npos);
+			               constexpr auto expectedStatus = "up"sv;
+			               return LOOP_ASSERTION(info.substr(index + fieldName.size(), expectedStatus.size()) ==
+			                                     expectedStatus);
+		               })
+		    .hard_assert_passed();
 	}
 
 	// Send write command early. It will reach the replica before the client gets a chance to reconnect to the master

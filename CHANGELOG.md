@@ -45,6 +45,7 @@ Group changes to describe their impact on the project, as follows:
     User not found) FlexiAPI account lookup results are cached locally per SIP URI.
   - New parameter `global::flexiapi/critical-timeout`: configures the timeout duration for critical FlexiAPI requests
     (example: requests made during call establishments).
+- **Packaging:** Support for Rocky Linux 10.
 
 ### [Changed]
 - **Proxy:**

@@ -22,9 +22,10 @@ variables:
   DEFAULT_PACKAGING_CMAKE_OPTIONS: '-DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/opt/belledonne-communications -DSYSCONF_INSTALL_DIR=/etc -DFLEXISIP_SYSTEMD_INSTALL_DIR=/usr/lib/systemd/system -DENABLE_G729=ON'
 
   # Docker image version
-  ARCHLINUX_IMAGE_VERSION: 20261119_redis_72
+  ARCHLINUX_IMAGE_VERSION: 20261126_switch_to_valkey
   ROCKY_8_IMAGE_VERSION: 20261109_ccache_update
   ROCKY_9_IMAGE_VERSION: 20261109_ccache_update
+  ROCKY_10_IMAGE_VERSION: 20261127_init
   DEBIAN_12_IMAGE_VERSION: 20261109_ccache_update
   DEBIAN_13_IMAGE_VERSION: 20261109_ccache_update
   MINIMAL_IMAGE_VERSION: 20261109_ccache_update
@@ -64,6 +65,7 @@ include:
   - '.gitlab-ci-files/job-linux-archlinux.yml'
   - '.gitlab-ci-files/job-linux-rocky8.yml'
   - '.gitlab-ci-files/job-linux-rocky9.yml'
+  - '.gitlab-ci-files/job-linux-rocky10.yml'
   - '.gitlab-ci-files/job-linux-debian12.yml'
   - '.gitlab-ci-files/job-linux-debian13.yml'
   - '.gitlab-ci-files/job-linux-minimal.yml'
