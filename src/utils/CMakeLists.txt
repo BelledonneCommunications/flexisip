@@ -30,6 +30,7 @@ target_sources(flexisip PRIVATE
 	limited-unordered-map.hh
 	load-file.hh
 	observable.hh
+	openssl/wrappers.hh
 	pipe.cc pipe.hh
 	posix-process.cc posix-process.hh
 	rand.cc rand.hh

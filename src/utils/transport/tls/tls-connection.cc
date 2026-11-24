@@ -360,24 +360,22 @@ int TlsConnection::handleVerifyCallback(X509_STORE_CTX* ctx, void*) {
 
 bool TlsConnection::isCertExpired(const string& certPath) noexcept {
 	bool expired = true;
-	BIO* certbio = BIO_new(BIO_s_file());
-	if (const int err = BIO_read_filename(certbio, certPath.c_str()); err == 0) {
+	BIOUniquePtr certbio{BIO_new(BIO_s_file())};
+	if (const int err = BIO_read_filename(certbio.get(), certPath.c_str()); err == 0) {
 		LOGE << "BIO_read_filename failed for " << certPath;
-		BIO_free_all(certbio);
 		return expired;
 	}
 
-	X509* cert = PEM_read_bio_X509(certbio, nullptr, 0, 0);
+	X509UniquePtr cert{PEM_read_bio_X509(certbio.get(), nullptr, 0, 0)};
 	if (!cert) {
 		char buf[128] = {};
 		unsigned long error = ERR_get_error();
 		ERR_error_string(error, buf);
 		LOGE << "Could not parse certificate at " << certPath << ": " << buf;
-		BIO_free_all(certbio);
 		return expired;
 	} else {
-		ASN1_TIME* notBefore = X509_get_notBefore(cert);
-		ASN1_TIME* notAfter = X509_get_notAfter(cert);
+		ASN1_TIME* notBefore = X509_get_notBefore(cert.get());
+		ASN1_TIME* notAfter = X509_get_notAfter(cert.get());
 		char beforeStr[128] = {};
 		char afterStr[128] = {};
 		int validDates = (ASN1_TIME_toString(notBefore, beforeStr, 128) && ASN1_TIME_toString(notAfter, afterStr, 128));
@@ -394,17 +392,13 @@ bool TlsConnection::isCertExpired(const string& certPath) noexcept {
 			}
 		}
 	}
-	X509_free(cert);
-	BIO_free_all(certbio);
-
 	return expired;
 }
 
 int TlsConnection::ASN1_TIME_toString(const ASN1_TIME* time, char* buffer, uint32_t buff_length) {
 	int write = 0;
-	if (BIO* bio = BIO_new(BIO_s_mem())) {
-		if (ASN1_TIME_print(bio, time)) write = BIO_read(bio, buffer, buff_length - 1);
-		BIO_free_all(bio);
+	if (BIOUniquePtr bio{BIO_new(BIO_s_mem())}) {
+		if (ASN1_TIME_print(bio.get(), time)) write = BIO_read(bio.get(), buffer, buff_length - 1);
 	}
 	buffer[write] = '\0';
 	return write;

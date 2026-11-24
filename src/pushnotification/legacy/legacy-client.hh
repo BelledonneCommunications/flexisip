@@ -64,18 +64,10 @@ public:
 	             Method method = Method::Raw,
 	             const sofiasip::Url& url = sofiasip::Url{}) noexcept
 	    : Transport{}, mConn{connection}, mMethod{method}, mUrl{url},
-	      mLogPrefix{LogManager::makeLogPrefixForInstance(this, "TlsTransport")} {
-	}
+	      mLogPrefix{LogManager::makeLogPrefixForInstance(this, "TlsTransport")} {}
 	int sendPush(LegacyRequest& req, bool hurryUp, const OnSuccessCb& onSuccess, const OnErrorCb& onError) override;
 
 private:
-	struct BIODeleter {
-		void operator()(BIO* bio) noexcept {
-			BIO_free_all(bio);
-		}
-	};
-	using BIOUniquePtr = std::unique_ptr<BIO, BIODeleter>;
-
 	std::shared_ptr<TlsConnection> mConn{};
 	Method mMethod{Method::Raw};
 	sofiasip::Url mUrl{};
@@ -114,7 +106,7 @@ private:
 
 	bool mThreadRunning{false};
 	bool mThreadWaiting{false};
-    std::string mLogPrefix;
+	std::string mLogPrefix;
 };
 
 } // namespace pushnotification

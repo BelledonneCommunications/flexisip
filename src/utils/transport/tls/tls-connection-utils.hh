@@ -20,35 +20,11 @@
 
 #include <chrono>
 #include <functional>
-#include <memory>
 #include <optional>
 
-#include <openssl/bio.h>
-#include <openssl/ssl.h>
+#include "utils/openssl/wrappers.hh"
 
 namespace flexisip {
-
-struct SSLCtxDeleter {
-	void operator()(SSL_CTX* ssl) const {
-		SSL_CTX_free(ssl);
-	}
-};
-
-struct BIODeleter {
-	void operator()(BIO* bio) const {
-		BIO_free_all(bio);
-	}
-};
-
-struct SSLDeleter {
-	void operator()(SSL* ssl) const {
-		SSL_free(ssl);
-	}
-};
-
-using SSLCtxUniquePtr = std::unique_ptr<SSL_CTX, SSLCtxDeleter>;
-using BIOUniquePtr = std::unique_ptr<BIO, BIODeleter>;
-using SSLUniquePtr = std::unique_ptr<SSL, SSLDeleter>;
 
 std::string formatBioError(const std::string& msg, long status);
 std::optional<std::string> sslLoop(const BIOUniquePtr& bio,

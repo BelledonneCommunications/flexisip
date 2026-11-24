@@ -30,6 +30,7 @@
 
 #include "exceptions/bad-configuration.hh"
 #include "flexisip/logmanager.hh"
+#include "utils/openssl/wrappers.hh"
 
 using namespace std;
 using namespace std::string_literals;
@@ -158,12 +159,6 @@ void verifySignature(string_view token,
 // KeyStore
 constexpr auto kDefaultKid = "default";
 constexpr auto kRS256 = "RS256";
-struct bio_deleter {
-	void operator()(BIO* b) {
-		BIO_free(b);
-	}
-};
-using uniqueBioPtr = unique_ptr<BIO, bio_deleter>;
 
 string loadPemKey(string_view pubKeyFile) {
 	struct file_deleter {
@@ -178,7 +173,7 @@ string loadPemKey(string_view pubKeyFile) {
 
 	unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> pubKey{PEM_read_PUBKEY(fp.get(), nullptr, nullptr, nullptr),
 	                                                      EVP_PKEY_free};
-	uniqueBioPtr outbio{BIO_new(BIO_s_mem())};
+	BIOUniquePtr outbio{BIO_new(BIO_s_mem())};
 
 	if (!PEM_write_bio_PUBKEY(outbio.get(), pubKey.get())) {
 		throw BadConfiguration{"error loading public key in PEM format"};
@@ -190,10 +185,8 @@ string loadPemKey(string_view pubKeyFile) {
 }
 
 std::pair<string, std::chrono::sys_seconds> extractKey(string_view certificate) {
-	uniqueBioPtr certbio{BIO_new_mem_buf(certificate.data(), static_cast<int>(certificate.size()))};
-
-	std::unique_ptr<X509, decltype(&X509_free)> x509Cert{PEM_read_bio_X509(certbio.get(), nullptr, nullptr, nullptr),
-	                                                     X509_free};
+	BIOUniquePtr certbio{BIO_new_mem_buf(certificate.data(), static_cast<int>(certificate.size()))};
+	X509UniquePtr x509Cert{PEM_read_bio_X509(certbio.get(), nullptr, nullptr, nullptr)};
 	if (!x509Cert) {
 		LOGW_CTX(kOpenIDConnect) << "Error loading X509 certificate into memory";
 		return {};
@@ -215,7 +208,7 @@ std::pair<string, std::chrono::sys_seconds> extractKey(string_view certificate) 
 		return {};
 	}
 
-	uniqueBioPtr outbio{BIO_new(BIO_s_mem())};
+	BIOUniquePtr outbio{BIO_new(BIO_s_mem())};
 	if (!PEM_write_bio_PUBKEY(outbio.get(), pkey)) {
 		LOGE_CTX(kOpenIDConnect) << "Error writing public key data in PEM format";
 	}
