@@ -1092,6 +1092,8 @@ unique_ptr<ResponseSipEvent> Agent::processResponse(unique_ptr<ResponseSipEvent>
 void Agent::injectRequest(unique_ptr<RequestSipEvent>&& ev) {
 	SipLogContext ctx{ev->getMsgSip()};
 	auto currModule = ev->mCurrModule.lock(); // Used to be a basic pointer
+	// Do not process request injected after starting to stop the server
+	if (!currModule) return;
 	LOGI << "Inject SIP request [" << ev.get() << "] after " << currModule->getModuleName();
 	LOGD << "Message:\n" << *ev->getMsgSip();
 	ev->restartProcessing();
@@ -1103,6 +1105,7 @@ void Agent::injectRequest(unique_ptr<RequestSipEvent>&& ev) {
 unique_ptr<ResponseSipEvent> Agent::injectResponse(unique_ptr<ResponseSipEvent>&& ev) {
 	SipLogContext ctx{ev->getMsgSip()};
 	auto currModule = ev->mCurrModule.lock(); // Used to be a basic pointer
+	if (!currModule) return nullptr;
 	LOGI << "Inject SIP response [" << ev.get() << "] after " << currModule->getModuleName();
 	LOGD << "Message:\n" << *ev->getMsgSip();
 	ev->restartProcessing();
