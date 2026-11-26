@@ -18,6 +18,8 @@
 
 #include "flexisip/configmanager.hh"
 
+#include <fstream>
+
 #include "exceptions/bad-configuration.hh"
 #include "exceptions/configparsing-exception.hh"
 #include "flexisip/module.hh"
@@ -25,6 +27,7 @@
 #include "utils/temp-file.hh"
 #include "utils/test-patterns/test.hh"
 #include "utils/test-suite.hh"
+#include "utils/tmp-dir.hh"
 
 using namespace std;
 using namespace std::chrono_literals;
@@ -241,13 +244,14 @@ void configIntRange() {
 }
 
 void redundantKey() {
-	auto configFile = "/config/flexisip_redundant_key.conf";
-	ConfigManager cfg{};
+	const TmpDir dir{__func__};
+	const auto configFilePath = dir.path() / "redundant-key.conf";
+	ofstream{configFilePath} << "[module::Registrar]\n"
+	                         << "reg-domains=localhost\n"
+	                         << "reg-domains=toto.com";
 
-	auto configFilePath = bcTesterRes(configFile);
-	if (bctbx_file_exist(configFilePath.c_str()) == 0) {
-		BC_ASSERT_THROWN(cfg.load(configFilePath), ConfigParsingException);
-	}
+	ConfigManager cfg{};
+	BC_ASSERT_THROWN(cfg.load(configFilePath), ConfigParsingException);
 }
 
 void confValueListener() {

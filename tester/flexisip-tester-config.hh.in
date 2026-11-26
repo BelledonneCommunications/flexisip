@@ -33,9 +33,6 @@
 // Path to basic_ncsa_auth executable for squid
 #cmakedefine BASIC_NCSA_AUTH_EXEC "${BASIC_NCSA_AUTH_EXEC}"
 
-// Default listen port of Redis server
-#define REDIS_SERVER_DEFAULT_PORT 6379
-
 // Location of flexisip resource directory
 #cmakedefine FLEXISIP_ROOT_DIR "${FLEXISIP_ROOT_DIR}"
 
