@@ -59,9 +59,14 @@ public:
 	std::shared_ptr<b2bua::B2buaCore>& getCore() const;
 	SipUri getFirstProxyUri() const;
 
+	const SipUri& getB2buaUri() const {
+		return mB2buaUri;
+	}
+
 private:
-	bool mProxyIsStarted{false};
-	std::shared_ptr<flexisip::B2buaServer> mB2buaServer{};
+	SipUri mB2buaUri{};
+	bool mProxyIsStarted{};
+	std::shared_ptr<B2buaServer> mB2buaServer{};
 };
 
 } // namespace flexisip::tester

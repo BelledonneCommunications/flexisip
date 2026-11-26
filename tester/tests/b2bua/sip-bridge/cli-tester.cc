@@ -19,6 +19,7 @@
 #include "b2bua/sip-bridge/sip-bridge.hh"
 
 #include <chrono>
+#include <fstream>
 
 #include "linphone++/linphone.hh"
 
@@ -30,8 +31,10 @@
 #include "utils/client-builder.hh"
 #include "utils/core-assert.hh"
 #include "utils/server/b2bua-and-proxy-server.hh"
+#include "utils/string-formatter.hh"
 #include "utils/test-patterns/test.hh"
 #include "utils/test-suite.hh"
+#include "utils/tmp-dir.hh"
 
 using namespace linphone;
 
@@ -45,8 +48,11 @@ using namespace std::string_literals;
 // Should display no memory leak when run in sanitizer mode
 void cli() {
 	using namespace flexisip::b2bua;
+	auto configManager = ConfigManager{};
+	configManager.setOverrideMap({{"b2bua-server/transport", "sip:127.0.0.1:0;transport=tcp"}});
+	configManager.applyOverrides(true);
 	const auto stubCore =
-	    B2buaCore::create(*linphone::Factory::get(), *ConfigManager{}.getRoot()->get<GenericStruct>(configSection));
+	    B2buaCore::create(*linphone::Factory::get(), *configManager.getRoot()->get<GenericStruct>(configSection));
 	bridge::SipBridge sipBridge{make_shared<sofiasip::SuRoot>(), stubCore,
 	                            bridge::config::v2::fromV1({
 	                                {
@@ -117,14 +123,61 @@ void cli() {
 
 void parseRegisterAuthenticate() {
 	using namespace flexisip::b2bua;
-	auto server = make_shared<B2buaAndProxyServer>("config/flexisip_b2bua.conf", false);
-	server->getConfigManager()
-	    ->getRoot()
-	    ->get<GenericStruct>("b2bua-server")
-	    ->get<ConfigString>("application")
-	    ->set("sip-bridge");
-	server->start();
-	auto& sipBridge = dynamic_cast<flexisip::b2bua::bridge::SipBridge&>(server->getModule());
+	TmpDir dir{__func__};
+	const auto providersPath = dir.path() / "providers.json";
+	const StringFormatter providersConfig{R"json(
+		[
+			{
+				"name": "provider1",
+				"pattern": "sip:\\+39.*",
+				"outboundProxy": "<#outbound-proxy#>",
+				"registrationRequired": true,
+				"maxCallsPerLine": 1,
+				"accounts": [
+					{
+						"uri": "sip:wrongpassword@auth.provider1.com",
+						"password": "!"
+					},
+					{
+						"uri": "sip:unregistered@auth.provider1.com",
+						"userid": "irrelevant",
+						"password": "irrelevant"
+					},
+					{
+						"uri": "sip:registered@auth.provider1.com",
+						"password": "Lcq5DzJQpUoqPkf4"
+					}
+				]
+			}
+		])json"s,
+	                                      '#', '#'};
+
+	const auto authDbPath = dir.path() / "auth.db";
+	ofstream{authDbPath} << R"(version:1
+
+registered@auth.provider1.com clrtxt:Lcq5DzJQpUoqPkf4 ;
+wrongpassword@auth.provider1.com md5:! ;
+
++39066471266@auth.provider1.com clrtxt:YKNKdW6rS9sET6G7 ;
++39067864963@auth.provider1.com clrtxt:RPtTmGH75GWku6bF ;
+
+)";
+
+	auto server = make_shared<B2buaAndProxyServer>(kConfig, false);
+	server->setConfigParameter({"module::Authentication/enabled", "true"});
+	server->setConfigParameter({"module::Authentication/filter", "from.uri.domain contains 'auth.provider1.com'"});
+	server->setConfigParameter({"module::Authentication/auth-domains", "auth.provider1.com"});
+	server->setConfigParameter({"module::Authentication/db-implementation", "file"});
+	server->setConfigParameter({"module::Authentication/file-path", authDbPath});
+	server->setConfigParameter({"b2bua-server/application", "sip-bridge"});
+	server->startProxy();
+
+	server->setConfigParameter({"b2bua-server::sip-bridge/providers", providersPath});
+	ofstream{providersPath} << providersConfig.format({{"outbound-proxy", server->getFirstProxyUri().str()}});
+
+	server->startB2bua();
+
+	auto& sipBridge = dynamic_cast<bridge::SipBridge&>(server->getModule());
 	ClientBuilder builder{server->getAgent()};
 
 	// Only one account is registered and available

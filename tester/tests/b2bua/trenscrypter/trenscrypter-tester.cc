@@ -24,6 +24,9 @@
 #include "linphone/core.h"
 #include <linphone++/linphone.hh>
 
+#include "flexisip/flexisip-version.h"
+
+#include "modules/module-toolbox.hh"
 #include "utils/asserts.hh"
 #include "utils/client-builder.hh"
 #include "utils/client-call.hh"
@@ -50,6 +53,24 @@ constexpr auto defaultZrtpSrtpSuite = linphone::SrtpSuite::AEADAES128GCM;
 constexpr auto defaultClientSdesSrtpSuite = linphone::SrtpSuite::AEADAES128GCM;
 constexpr auto defaultServerSdesSrtpSuite = linphone::SrtpSuite::AESCM128HMACSHA180;
 
+const map<string, string> kConfig{
+    {"global/transports", "sip:127.0.0.1:0;transport=tcp"},
+    {"module::Registrar/enabled", "true"},
+    {"module::Registrar/reg-domains", "sip.example.org"},
+    {"module::Registrar/max-contacts-per-registration", "2"},
+    {"module::B2bua/enabled", "true"},
+    {"module::DoSProtection/enabled", "false"},
+    {"module::MediaRelay/enabled", "false"},
+    {"b2bua-server/transport", "sip:127.0.0.1:0;transport=tcp"},
+    {"b2bua-server::trenscrypter/outgoing-enc-regex",
+     "zrtp .*b2bua_zrtp.*@sip\\.example\\.org(;.*)? sdes .*b2bua_srtp.*@sip\\.example\\.org(;.*)? dtls-srtp "
+     ".*b2bua_dtls.*@sip\\.example\\.org(;.*)?"},
+    {"b2bua-server::trenscrypter/outgoing-srtp-regex",
+     "AEAD_AES_256_GCM .*b2bua_srtpgcm.*@sip\\.example\\.org(;.*)? AES_256_CM_HMAC_SHA1_80;AES_256_CM_HMAC_SHA1_32 "
+     ".*b2bua_srtp256.*@sip\\.example\\.org(;.*)? AES_CM_128_HMAC_SHA1_80 "
+     ".*b2bua_srtp.*@sip\\.example\\.org(;.*)?"},
+};
+
 /**
  * @brief Scenario: Marie calls Pauline, encryption on outgoing and incoming calls are verified.
  * When video is enabled, perform:
@@ -74,7 +95,7 @@ void mixedEncryption(const string& marieName,
                      const linphone::SrtpSuite expectedMarieSuite = linphone::SrtpSuite::Invalid,
                      const linphone::SrtpSuite expectedPaulineSuite = linphone::SrtpSuite::Invalid) {
 	// Initialize and start proxy and B2bua servers.
-	const auto server = make_shared<B2buaAndProxyServer>("config/flexisip_b2bua.conf");
+	const auto server = make_shared<B2buaAndProxyServer>(kConfig);
 	ClientBuilder builder{server->getAgent()};
 	builder.setVideoSend(static_cast<OnOff>(video)).setVideoReceive(static_cast<OnOff>(video));
 	// Create and register clients.
@@ -252,7 +273,7 @@ void forwardMediaEncryption() {
 template <const string& codec>
 void videoCallWithForcedCodec() {
 	// Initialize and start the proxy and B2bua server.
-	B2buaAndProxyServer server{"config/flexisip_b2bua.conf"};
+	B2buaAndProxyServer server{kConfig};
 	// Create and register clients.
 	ClientBuilder builder{server.getAgent()};
 	builder.setVideoSend(OnOff::On);

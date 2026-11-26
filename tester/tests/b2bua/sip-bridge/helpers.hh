@@ -24,15 +24,21 @@
 #include "linphone++/linphone.hh"
 #include "utils/client-call.hh"
 #include "utils/client-core.hh"
-#include "utils/core-assert.hh"
 
 namespace flexisip::tester {
 
 using V1AccountDesc = flexisip::b2bua::bridge::config::v1::AccountDesc;
 
-// The external SIP proxy that the B2BUA will bridge calls to. (For test purposes, it's actually the same proxy)
-// MUST match config/flexisip_b2bua.conf:[b2bua-server]:outbound-proxy
-constexpr auto outboundProxy = "sip:127.0.0.1:5860;transport=tcp";
+const std::map<std::string, std::string> kConfig{
+    {"global/transports", "sip:127.0.0.1:0;transport=tcp"},
+    {"module::Registrar/enabled", "true"},
+    {"module::Registrar/reg-domains", "sip.example.org sip.company1.com auth.provider1.com sip.provider1.com"},
+    {"module::Registrar/max-contacts-per-registration", "2"},
+    {"module::B2bua/enabled", "true"},
+    {"module::DoSProtection/enabled", "false"},
+    {"module::MediaRelay/enabled", "false"},
+    {"b2bua-server/transport", "sip:127.0.0.1:0;transport=tcp"},
+};
 
 class ExternalClient;
 
@@ -90,7 +96,8 @@ public:
 	}
 };
 
-inline std::shared_ptr<linphone::Address> InternalClient::toInternal(std::shared_ptr<linphone::Address>&& external) const {
+inline std::shared_ptr<linphone::Address>
+InternalClient::toInternal(std::shared_ptr<linphone::Address>&& external) const {
 	external->setDomain(client.getAccount()->getParams()->getIdentityAddress()->getDomain());
 	return std::move(external);
 }
@@ -114,6 +121,5 @@ struct DtmfListener : public linphone::CallListener {
 		received.push_back(dtmf);
 	}
 };
-
 
 } // namespace flexisip::tester

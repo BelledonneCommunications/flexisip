@@ -61,18 +61,25 @@ namespace {
 const string PAUSER = "PAUSER";
 const string PAUSEE = "PAUSEE";
 
+const map<string, string> kConfig{
+    {"global/transports", "sip:127.0.0.1:0;transport=tcp"},
+    {"module::Registrar/enabled", "true"},
+    {"module::Registrar/reg-domains", "sip.example.org"},
+    {"module::Registrar/max-contacts-per-registration", "2"},
+    {"module::B2bua/enabled", "true"},
+    {"module::DoSProtection/enabled", "false"},
+    {"module::MediaRelay/enabled", "false"},
+    {"b2bua-server/transport", "sip:127.0.0.1:0;transport=tcp"},
+};
+
 /**
  * @brief Basic call not using the B2bua server.
  */
 void basicCall() {
 	// Create a server and start it
-	Server server{"config/flexisip_b2bua.conf"};
-	// flexisip_b2bua config file enables the module B2bua in proxy, disable it for this basic test
-	server.getConfigManager()
-	    ->getRoot()
-	    ->get<GenericStruct>("module::B2bua")
-	    ->get<ConfigBoolean>("enabled")
-	    ->set("false");
+	Server server{kConfig};
+	// The config enables the B2bua module in the proxy, disable it for this basic test
+	server.setConfigParameter({"module::B2bua/enabled", "false"});
 	server.start();
 
 	// Create clients and register them on the server
@@ -326,7 +333,7 @@ void usesAORButNotContact() {
 		        return std::move(responseEvent);
 	        },
 	};
-	B2buaAndProxyServer server{"config/flexisip_b2bua.conf", true, &hooks};
+	B2buaAndProxyServer server{kConfig, true, &hooks};
 	ClientBuilder builder{server.getAgent()};
 	auto caller = builder.build("sip:caller@sip.example.org");
 	auto unexpected = builder.build(unexpectedRecipient);
@@ -361,12 +368,8 @@ void userAgentHeader() {
 		        return std::move(responseEvent);
 	        },
 	};
-	B2buaAndProxyServer server{"config/flexisip_b2bua.conf", false, &hooks};
-	server.getConfigManager()
-	    ->getRoot()
-	    ->get<GenericStruct>("b2bua-server")
-	    ->get<ConfigString>("user-agent")
-	    ->set(expected);
+	B2buaAndProxyServer server{kConfig, false, &hooks};
+	server.setConfigParameter({"b2bua-server/user-agent", expected});
 	server.start();
 
 	const auto caller = ClientBuilder(server.getAgent()).build("sip:caller@sip.example.org");
@@ -457,7 +460,7 @@ void userAgentParameterConfiguration() {
 
 void videoRejectedByCallee() {
 	// Initialize and start the proxy and B2bua server
-	B2buaAndProxyServer server{"config/flexisip_b2bua.conf"};
+	B2buaAndProxyServer server{kConfig};
 	// Create and register clients.
 	ClientBuilder builder{server.getAgent()};
 	auto marie = builder.build("sip:marie@sip.example.org");

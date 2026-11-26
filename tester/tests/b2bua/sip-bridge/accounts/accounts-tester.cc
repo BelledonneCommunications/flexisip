@@ -191,6 +191,7 @@ void invalidSQLLoaderThreadPoolSize() {
 	const auto& configManager = make_shared<ConfigManager>();
 	configManager->setOverrideMap({
 	    {"b2bua-server/application", "sip-bridge"},
+	    {"b2bua-server/transport", "sip:127.0.0.1:0;transport=tcp"},
 	    {"b2bua-server/data-directory", bcTesterWriteDir()},
 	    {"b2bua-server::sip-bridge/providers", sipBridgeConfig.string()},
 	});

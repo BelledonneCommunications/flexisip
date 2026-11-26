@@ -25,8 +25,18 @@ using namespace std;
 
 namespace flexisip::tester {
 
+namespace {
+
+constexpr char kDefaultTransport[]{"sip:127.0.0.1:0;transport=tcp"};
+
+} // namespace
+
 B2buaAndProxyServer::B2buaAndProxyServer(const std::string& configFilePath, bool start, InjectedHooks* injectedModule)
     : Server(configFilePath, injectedModule) {
+	if (configFilePath.empty()) {
+		// The declared default binds the fixed port 6067, which suites cannot share.
+		setConfigParameter({"b2bua-server/transport", kDefaultTransport});
+	}
 	mB2buaServer = make_shared<flexisip::B2buaServer>(this->getRoot(), this->getConfigManager());
 	if (start) this->start();
 }
@@ -35,6 +45,9 @@ B2buaAndProxyServer::B2buaAndProxyServer(const std::map<std::string, std::string
                                          bool start,
                                          InjectedHooks* injectedHooks)
     : Server{customConfig, injectedHooks} {
+	if (!customConfig.contains("b2bua-server/transport")) {
+		setConfigParameter({"b2bua-server/transport", kDefaultTransport});
+	}
 	mB2buaServer = make_shared<flexisip::B2buaServer>(this->getRoot(), this->getConfigManager());
 	if (start) this->start();
 }
@@ -58,21 +71,20 @@ void B2buaAndProxyServer::startB2bua() {
 
 	// Set module::B2bua/b2bua-server parameter value so the proxy server will be able to route requests to the
 	// B2BUA server.
-	SipUri b2buaServerConfigUri{b2buaConfig.get<ConfigString>("transport")->read()};
-	string b2buaUri{b2buaServerConfigUri.str()};
-	if (b2buaServerConfigUri.getPort() == "0" /* if port is dynamically chosen by the kernel */) {
+	mB2buaUri = SipUri{b2buaConfig.get<ConfigString>("transport")->read()};
+	if (mB2buaUri.getPort() == "0" /* the kernel dynamically chooses a port */) {
 		auto b2buaPort = mB2buaServer->getUdpPort();
-		if (b2buaServerConfigUri.hasParam("transport")) {
-			const auto parameter = b2buaServerConfigUri.getParam("transport");
+		if (mB2buaUri.hasParam("transport")) {
+			const auto parameter = mB2buaUri.getParam("transport");
 			if (string_utils::iequals(parameter, "tcp") or string_utils::iequals(parameter, "tls")) {
 				b2buaPort = mB2buaServer->getTcpPort();
 			}
 		}
 
-		b2buaUri = SipUri{b2buaServerConfigUri}.replacePort(std::to_string(b2buaPort)).str();
+		mB2buaUri = mB2buaUri.replacePort(std::to_string(b2buaPort));
 	}
 	const auto& b2buaModuleConfig = *configRoot.get<GenericStruct>("module::B2bua");
-	b2buaModuleConfig.get<ConfigString>("b2bua-server")->set(b2buaUri);
+	b2buaModuleConfig.get<ConfigString>("b2bua-server")->set(mB2buaUri.str());
 	// Reload module::B2bua.
 	getAgent()->findModuleByRole("B2bua")->reload();
 }

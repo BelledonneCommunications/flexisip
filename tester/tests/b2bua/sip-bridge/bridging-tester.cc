@@ -120,11 +120,11 @@ void invalidUriTriggersDecline() {
 
 void oneProviderOneLine() {
 	using namespace flexisip::b2bua;
-	auto server = make_shared<B2buaAndProxyServer>("config/flexisip_b2bua.conf");
+	auto server = make_shared<B2buaAndProxyServer>(kConfig);
 	const auto line1 = "sip:bridge@sip.provider1.com";
 	auto providers = {V1ProviderDesc{"provider1",
 	                                 "sip:\\+39.*",
-	                                 outboundProxy,
+	                                 server->getFirstProxyUri().str(),
 	                                 false,
 	                                 1,
 	                                 {V1AccountDesc{
@@ -213,7 +213,7 @@ void loadBalancing() {
 	                                V1ProviderDesc{
 	                                    "provider1",
 	                                    "sip:\\+39.*",
-	                                    outboundProxy,
+	                                    "sip:127.0.0.1:"s + proxy.getFirstPort() + ";transport=tcp",
 	                                    false,
 	                                    maxCallsPerLine,
 	                                    std::move(lines),
@@ -281,21 +281,49 @@ void b2buaReceivesSeveralForks() {
 	      |       |     |           |            |            |            |
 	*/
 	using namespace flexisip::b2bua;
-	auto server = make_shared<B2buaAndProxyServer>("config/flexisip_b2bua.conf", false);
-	{
-		auto* root = server->getConfigManager()->getRoot();
-		root->get<GenericStruct>("b2bua-server")->get<ConfigString>("application")->set("sip-bridge");
-		root->get<GenericStruct>("b2bua-server::sip-bridge")
-		    ->get<ConfigString>("providers")
-		    ->set("b2bua-receives-several-forks.sip-providers.json");
-		// We don't want *every* call to go through the B2BUA...
-		root->get<GenericStruct>("module::B2bua")->get<ConfigValue>("enabled")->set("false");
-		// ...Only those tagged with `user=phone`, even (especially) if they are not within our managed domains
-		root->get<GenericStruct>("module::Forward")
-		    ->get<ConfigValue>("routes-config-path")
-		    ->set(bcTesterRes("config/forward_phone_to_b2bua.rules"));
-	}
-	server->start();
+
+	TmpDir dir{__func__};
+	const auto providersPath = dir.path() / "providers.json";
+	const StringFormatter providersConfig{
+	    R"json(
+		[
+			{
+				"name": "provider1",
+				"pattern": "sip:.*",
+				"outboundProxy": "#outbound-proxy#",
+				"registrationRequired": false,
+				"maxCallsPerLine": 2,
+				"accounts": [
+					{
+						"uri": "sip:bridge@sip.provider1.com",
+						"password": "unneeded"
+					}
+				]
+			}
+		])json"s,
+	    '#',
+	    '#',
+	};
+
+	const auto rulesPath = dir.path() / "forward-phone-to-b2bua.rules";
+	const StringFormatter rules{R"(<#b2bua-uri#>      request.uri.params contains 'user=phone')", '#', '#'};
+	ofstream{rulesPath} << ""; // Create an empty file so the proxy server does not complain at startup.
+
+	auto server = make_shared<B2buaAndProxyServer>(kConfig, false);
+	// We don't want *every* call to go through the B2BUA...
+	server->setConfigParameter({"module::B2bua/enabled", "false"});
+	// ...Only those tagged with `user=phone`, even (especially) if they are not within our managed domains
+	server->setConfigParameter({"module::Forward/routes-config-path", rulesPath});
+	server->setConfigParameter({"b2bua-server/application", "sip-bridge"});
+	server->startProxy();
+
+	server->setConfigParameter({"b2bua-server::sip-bridge/providers", providersPath});
+	ofstream{providersPath} << providersConfig.format({{"outbound-proxy", server->getFirstProxyUri().str()}});
+
+	server->startB2bua();
+
+	ofstream{rulesPath} << rules.format({{"b2bua-uri", server->getB2buaUri().str()}});
+	server->getAgent()->findModuleByRole("Forward")->reload();
 
 	// 1 Caller
 	auto intercom = CoreClient("sip:intercom@sip.company1.com", server->getAgent());

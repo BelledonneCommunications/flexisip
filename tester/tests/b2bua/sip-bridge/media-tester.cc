@@ -45,12 +45,12 @@ using namespace std::string_literals;
 
 void dtmfForwarding() {
 	using namespace flexisip::b2bua;
-	const auto server = make_shared<B2buaAndProxyServer>("config/flexisip_b2bua.conf");
+	const auto server = make_shared<B2buaAndProxyServer>(kConfig);
 	auto providers = {
 	    V1ProviderDesc{
 	        "provider1",
 	        "sip:\\+39.*",
-	        outboundProxy,
+	        server->getFirstProxyUri().str(),
 	        false,
 	        1,
 	        {V1AccountDesc{"sip:bridge@sip.provider1.com", "", ""}},

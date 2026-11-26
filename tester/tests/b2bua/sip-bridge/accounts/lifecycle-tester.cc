@@ -132,12 +132,12 @@ void disableAccountsUnregistrationOnServerShutdown() {
 // Assert that when a call ends, the appropriate account is updated
 void callRelease() {
 	using namespace flexisip::b2bua;
-	auto server = make_shared<B2buaAndProxyServer>("config/flexisip_b2bua.conf");
+	auto server = make_shared<B2buaAndProxyServer>(kConfig);
 	// We start with 4 empty slots total, divided into 2 lines
 	auto providers = {V1ProviderDesc{
 	    "2 lines 2 slots",
 	    ".*",
-	    outboundProxy,
+	    server->getFirstProxyUri().str(),
 	    false,
 	    2,
 	    {
