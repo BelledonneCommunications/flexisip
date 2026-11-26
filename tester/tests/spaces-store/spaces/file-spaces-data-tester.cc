@@ -27,6 +27,7 @@
 #include "shared-tests.hh"
 #include "utils/test-patterns/test.hh"
 #include "utils/test-suite.hh"
+#include "utils/tmp-dir.hh"
 
 using namespace std;
 
@@ -55,7 +56,8 @@ void spacesLoading() {
 void spacesLoading() {
 	vector<flexiapi::Space> actualSpaces{};
 	const auto notifySpacesChangedCb = [&](const vector<flexiapi::Space>& spaces) { actualSpaces = spaces; };
-	const auto filePath = filesystem::temp_directory_path() / "flexisip-file-spaces-data-tester.json";
+	const TmpDir tmpDir{__func__};
+	const auto filePath = tmpDir.path() / "flexisip-file-spaces-data-tester.json";
 
 	{
 		ofstream file{filePath};
@@ -65,7 +67,6 @@ void spacesLoading() {
 	const auto store = make_shared<FileSpacesData>(filePath.string(), notifySpacesChangedCb);
 
 	flexisip::tester::hasSpaces(actualSpaces, kTestSpaces);
-	filesystem::remove(filePath);
 }
 
 const TestSuite kSuite{
