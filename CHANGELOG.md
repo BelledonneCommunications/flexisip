@@ -19,8 +19,9 @@ Group changes to describe their impact on the project, as follows:
 - **SDK version:** 5.5.41
 
 ### [Fixed]
-- **Proxy/MediaRelay:** Error log "getPreferredIp() getaddrinfo() error" being triggered whereas no error actually
-  happened.
+- **Proxy/MediaRelay:**
+  - Error log "getPreferredIp() getaddrinfo() error" being triggered whereas no error actually happened.
+  - Workaround for legacy SIP phones that don't take into account per media SDP connection attributes.
 
 ## [2.6.3] - 2026-12-02
 - **SDK version:** 5.5.41

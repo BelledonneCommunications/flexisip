@@ -136,6 +136,9 @@ private:
 	void iterate(std::function<void(int, const std::string&, int, int)>);
 	void masquerade(std::function<const RelayTransport*(int)> getAddrFcn);
 	void changeRtcpAttr(sdp_media_t* mline, const std::string& relayAddr, int port, bool ipv6);
+	// Restore the original connection address of mlines marked as "nortpproxy" that have no media-level connection,
+	// because they inherit the (now masqueraded) session-level connection.
+	void restoreNoRtpProxyConnections(const std::string& globalCAddress);
 	// TODO replace with the `sofiasip::SdpParser` wrapper
 	sdp_parser_t* mParser;
 	su_home_t* mHome;

@@ -776,6 +776,171 @@ void answerWithEmptyRtcpAttribute() {
 	module->onResponse(responseEvent);
 }
 
+/**
+ * Some legacy SIP phones only take into account the session-level 'c=' line and ignore the media-level ('m=' specific)
+ * ones. When the media relay masquerades the first media stream, it must therefore also update the session-level
+ * 'c=' line with the relay address of this first stream.
+ *
+ * This test checks the non-ICE masquerading path (masqueradeInOffer/masqueradeInAnswer), in a case where the first
+ * media stream has its own media-level 'c=' line: the session-level 'c=' line used to be left untouched.
+ */
+void sessionLevelCLineMasqueradedWithFirstMediaStream() {
+	using namespace sofiasip;
+	Server proxy{CONFIG};
+	proxy.start();
+
+	const auto module = dynamic_pointer_cast<MediaRelay>(proxy.getAgent()->findModuleByRole("MediaRelay"));
+	BC_HARD_ASSERT(module != nullptr);
+
+	// The first media stream (audio) has its own 'c=' line, different from the session-level one.
+	stringstream offerBody{};
+	offerBody << "v=0\r\n"
+	          << "o=caller 3102 279 IN IP4 127.0.0.1\r\n"
+	          << "s=Talk\r\n"
+	          << "c=IN IP4 10.11.12.13\r\n"
+	          << "t=0 0\r\n"
+	          << "m=audio 7078 RTP/AVP 8 101\r\n"
+	          << "c=IN IP4 192.168.0.18\r\n"
+	          << "a=rtpmap:8 PCMA/8000\r\n"
+	          << "a=rtpmap:101 telephone-event/8000\r\n"
+	          << "m=video 8078 RTP/AVP 99\r\n"
+	          << "c=IN IP4 192.168.0.20\r\n"
+	          << "a=rtpmap:99 MP4V-ES/90000\r\n";
+
+	stringstream request{};
+	request << "INVITE sip:callee@sip.example.org SIP/2.0\r\n"
+	        << "Via: SIP/2.0/TCP 127.0.0.1:"s + proxy.getFirstPort() + ";branch=z9hG4bKQFeeH7Syv10rD\r\n"
+	        << "From: <sip:caller@sip.example.org>;tag=stub-from-tag\r\n"
+	        << "To: <sip:callee@sip.example.org>\r\n"
+	        << "Call-ID: stub-call-id\r\n"
+	        << "CSeq: 20 INVITE\r\n"
+	        << "Contact: <sip:caller@sip.example.org>\r\n"
+	        << "Content-Type: application/sdp\r\n"
+	        << "Content-Length: " << offerBody.str().size() << "\r\n\r\n"
+	        << offerBody.str();
+
+	auto* pri = proxy.getFirstTransport(AF_INET);
+	auto ev = make_unique<RequestSipEvent>(proxy.getAgent(), make_shared<MsgSip>(0, request.str()), tport_ref(pri));
+	ev = module->onRequest(std::move(ev));
+	BC_HARD_ASSERT(ev != nullptr);
+
+	// Check the masqueraded offer: the session-level 'c=' line must carry the relay address of the audio stream.
+	const auto checkSessionLevelCLine = [](const sip_t* sip) {
+		const auto* payload = sip->sip_payload;
+		BC_HARD_ASSERT(payload != nullptr);
+		const auto parser = SdpParser::parse({payload->pl_data, payload->pl_len});
+		auto& session = EXPECT_VARIANT(reference_wrapper<SdpSession>).in(parser->session()).get();
+		auto audio = session.medias().begin();
+		BC_HARD_ASSERT_CPP_EQUAL((*audio).typeName(), "audio");
+		auto audioConnections = (*audio).connections();
+		const auto audioCLine = string((*audioConnections.begin()).address());
+		const auto sessionCLine = string(session.connection().address());
+		// The session-level 'c=' line must have been updated with the relay address of the first media stream.
+		BC_ASSERT_CPP_EQUAL(sessionCLine, audioCLine);
+		return sessionCLine;
+	};
+	const auto offerSessionCLine = checkSessionLevelCLine(ev->getSip());
+	BC_ASSERT(offerSessionCLine != "10.11.12.13"); // the original session-level address must be gone
+
+	// Now check the answer (200 OK) path: the answer's first media stream also has its own 'c=' line.
+	stringstream answerBody{};
+	answerBody << "v=0\r\n"
+	           << "o=callee 2380 519 IN IP4 127.0.0.1\r\n"
+	           << "s=Talk\r\n"
+	           << "c=IN IP4 10.21.22.23\r\n"
+	           << "t=0 0\r\n"
+	           << "m=audio 9078 RTP/AVP 8 101\r\n"
+	           << "c=IN IP4 192.168.0.19\r\n"
+	           << "a=rtpmap:8 PCMA/8000\r\n"
+	           << "a=rtpmap:101 telephone-event/8000\r\n"
+	           << "m=video 9080 RTP/AVP 99\r\n"
+	           << "c=IN IP4 192.168.0.21\r\n"
+	           << "a=rtpmap:99 MP4V-ES/90000\r\n";
+
+	stringstream response{};
+	response << "SIP/2.0 200 OK\r\n"
+	         << "Via: SIP/2.0/TCP 127.0.0.1:"s + proxy.getFirstPort() + ";branch=z9hG4bKQFeeH7Syv10rD\r\n"
+	         << "From: <sip:caller@sip.example.org>;tag=stub-from-tag\r\n"
+	         << "To: <sip:callee@sip.example.org>;tag=stub-to-tag\r\n"
+	         << "Call-ID: stub-call-id\r\n"
+	         << "CSeq: 20 INVITE\r\n"
+	         << "Content-Type: application/sdp\r\n"
+	         << "Content-Length: " << answerBody.str().size() << "\r\n\r\n"
+	         << answerBody.str();
+
+	const auto outgoingTransaction = ev->getOutgoingTransaction();
+	BC_HARD_ASSERT(outgoingTransaction != nullptr);
+
+	auto responseEvent = ResponseSipEvent(outgoingTransaction, make_shared<MsgSip>(0, response.str()), nullptr);
+	module->onResponse(responseEvent);
+
+	const auto answerSessionCLine = checkSessionLevelCLine(responseEvent.getMsgSip()->getSip());
+	BC_ASSERT(answerSessionCLine != "10.21.22.23"); // the original session-level address must be gone
+}
+
+/**
+ * Same as above, but for an ICE offer masqueraded through 'force-relay-for-non-ice-targets' (addIceCandidateInOffer):
+ * the session-level 'c=' line must be updated with the relay address of the first media stream.
+ */
+void sessionLevelCLineMasqueradedWithIceOffer() {
+	using namespace sofiasip;
+	Server proxy{CONFIG};
+	proxy.start();
+
+	const auto module = dynamic_pointer_cast<MediaRelay>(proxy.getAgent()->findModuleByRole("MediaRelay"));
+	BC_HARD_ASSERT(module != nullptr);
+
+	stringstream offerBody{};
+	offerBody << "v=0\r\n"
+	          << "o=caller 3102 279 IN IP4 127.0.0.1\r\n"
+	          << "s=Talk\r\n"
+	          << "c=IN IP4 10.11.12.13\r\n"
+	          << "t=0 0\r\n"
+	          << "a=ice-ufrag:8hHY\r\n"
+	          << "a=ice-pwd:asdfghjklm\r\n"
+	          << "m=audio 7078 RTP/AVP 8 101\r\n"
+	          << "c=IN IP4 192.168.0.18\r\n"
+	          << "a=rtpmap:8 PCMA/8000\r\n"
+	          << "a=rtpmap:101 telephone-event/8000\r\n"
+	          << "a=candidate:1 1 UDP 2130706431 192.168.0.18 7078 typ host\r\n";
+
+	stringstream request{};
+	request << "INVITE sip:callee@sip.example.org SIP/2.0\r\n"
+	        << "Via: SIP/2.0/TCP 127.0.0.1:"s + proxy.getFirstPort() + ";branch=z9hG4bKQFeeH7Syv10rD\r\n"
+	        << "From: <sip:caller@sip.example.org>;tag=stub-from-tag\r\n"
+	        << "To: <sip:callee@sip.example.org>\r\n"
+	        << "Call-ID: stub-call-id\r\n"
+	        << "CSeq: 20 INVITE\r\n"
+	        << "Contact: <sip:caller@sip.example.org>\r\n"
+	        << "Content-Type: application/sdp\r\n"
+	        << "Content-Length: " << offerBody.str().size() << "\r\n\r\n"
+	        << offerBody.str();
+
+	auto* pri = proxy.getFirstTransport(AF_INET);
+	auto ev = make_unique<RequestSipEvent>(proxy.getAgent(), make_shared<MsgSip>(0, request.str()), tport_ref(pri));
+	ev = module->onRequest(std::move(ev));
+	BC_HARD_ASSERT(ev != nullptr);
+
+	const auto* payload = ev->getSip()->sip_payload;
+	BC_HARD_ASSERT(payload != nullptr);
+	const auto parser = SdpParser::parse({payload->pl_data, payload->pl_len});
+	auto& session = EXPECT_VARIANT(reference_wrapper<SdpSession>).in(parser->session()).get();
+	auto audio = session.medias().begin();
+	BC_HARD_ASSERT_CPP_EQUAL((*audio).typeName(), "audio");
+	auto audioConnections = (*audio).connections();
+	const auto audioCLine = string((*audioConnections.begin()).address());
+	const auto sessionCLine = string(session.connection().address());
+	// The session-level 'c=' line must have been updated with the relay address of the first media stream.
+	BC_ASSERT_CPP_EQUAL(sessionCLine, audioCLine);
+	BC_ASSERT(sessionCLine != "10.11.12.13"); // the original session-level address must be gone
+	// Sanity check: the relay must have added its own ICE candidate.
+	bool relayCandidateFound = false;
+	for (const auto& attribute : (*audio).attributes().find("candidate")) {
+		if (attribute.value().find("typ relay") != string_view::npos) relayCandidateFound = true;
+	}
+	BC_ASSERT(relayCandidateFound);
+}
+
 TestSuite _{
     "MediaRelay",
     {
@@ -791,6 +956,8 @@ TestSuite _{
         CLASSY_TEST(noSdpAlterationOnEstablishedDialog),
         CLASSY_TEST(responseWithoutFromTag),
         CLASSY_TEST(answerWithEmptyRtcpAttribute),
+        CLASSY_TEST(sessionLevelCLineMasqueradedWithFirstMediaStream),
+        CLASSY_TEST(sessionLevelCLineMasqueradedWithIceOffer),
     },
 };
 

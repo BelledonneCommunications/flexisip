@@ -483,6 +483,13 @@ void SdpModifier::addIceCandidate(std::function<const RelayTransport*(int)> getR
 				changeMediaConnection(media, relayAddr.c_str(), isIP6);
 				media->m_port = (unsigned long)rt->mRtpPort;
 				changeRtcpAttr(media, relayAddr, rt->mRtcpPort, isIP6);
+				if (i == 0 && mSession->sdp_connection) {
+					/* Some legacy SIP phones only take into account the session-level 'c=' line and ignore the
+					   media-level ones. When masquerading the first media stream, also update the session-level
+					   'c=' line with the relay address of this stream. */
+					changeConnection(mSession->sdp_connection, relayAddr.c_str());
+					restoreNoRtpProxyConnections(global_c_address);
+				}
 			}
 			LOGD << "rt= " << rt->mIpv6Address << " " << rt->mIpv4Address;
 
@@ -631,6 +638,13 @@ void SdpModifier::masquerade(function<const RelayTransport*(int)> fct) {
 
 		if (mline->m_connections) {
 			changeConnection(mline->m_connections, relayAddr.c_str());
+			if (i == 0 && mSession->sdp_connection) {
+				/* Some legacy SIP phones only take into account the session-level 'c=' line and ignore the
+				   media-level ones. When masquerading the first media stream, also update the session-level
+				   'c=' line with the relay address of this stream. */
+				changeConnection(mSession->sdp_connection, relayAddr.c_str());
+				sdp_connection_translated = true;
+			}
 		} else if (mSession->sdp_connection) {
 			if (sdp_connection_translated) {
 				// If the global connection has already been translated, add a media specific connection if needed
@@ -645,14 +659,16 @@ void SdpModifier::masquerade(function<const RelayTransport*(int)> fct) {
 	}
 
 	if (sdp_connection_translated) {
-		/* By changing the global connection address we may have broken the connection address of some mlines
-		   that were marked as "nortpproxy". So we need to fix the connection address of these mlines now. */
-		mline = mSession->sdp_media;
-		for (i = 0; mline != NULL; mline = mline->m_next, ++i) {
-			if (hasMediaAttribute(mline, mNortproxy.c_str()) && !mline->m_connections) {
-				changeMediaConnection(mline, global_c_address.c_str(),
-				                      strchr(global_c_address.c_str(), ':') != nullptr);
-			}
+		restoreNoRtpProxyConnections(global_c_address);
+	}
+}
+
+void SdpModifier::restoreNoRtpProxyConnections(const string& globalCAddress) {
+	/* By changing the global connection address we may have broken the connection address of some mlines
+	   that were marked as "nortpproxy". So we need to fix the connection address of these mlines now. */
+	for (sdp_media_t* mline = mSession->sdp_media; mline != NULL; mline = mline->m_next) {
+		if (hasMediaAttribute(mline, mNortproxy.c_str()) && !mline->m_connections) {
+			changeMediaConnection(mline, globalCAddress.c_str(), strchr(globalCAddress.c_str(), ':') != nullptr);
 		}
 	}
 }
