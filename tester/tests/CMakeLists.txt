@@ -227,6 +227,16 @@ if(ENABLE_TRANSCODER)
 	)
 endif()
 
+if(ENABLE_PRESENCE)
+	target_compile_definitions(flexisip_tester PRIVATE ENABLE_PRESENCE)
+endif()
+if(ENABLE_REGEVENT)
+	target_compile_definitions(flexisip_tester PRIVATE ENABLE_REGEVENT)
+endif()
+if(ENABLE_B2BUA)
+	target_compile_definitions(flexisip_tester PRIVATE ENABLE_B2BUA)
+endif()
+
 add_subdirectory(integration)
 
 target_compile_options(flexisip_tester PRIVATE ${CPP_BUILD_FLAGS} ${CXX_BUILD_FLAGS})

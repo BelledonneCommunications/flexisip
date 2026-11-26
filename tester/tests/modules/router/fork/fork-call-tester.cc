@@ -981,7 +981,7 @@ void callForwardingRejected() {
 void callWithEarlyCancel() {
 	Server server{sDefaultConfig};
 	server.setConfigParameter({"module::Router/call-fork-timeout", "1s"});
-	server.setConfigParameter({"module::Router/voicemail-server", "sip:127.0.0.1:5060"});
+	server.setConfigParameter({"module::Router/voicemail-server", "sip:127.0.0.1"});
 	server.start();
 
 	ClientBuilder builder{server.getAgent()};

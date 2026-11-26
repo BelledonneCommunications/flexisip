@@ -19,6 +19,7 @@
 #include "main/flexisip.hh"
 
 #include <csignal> // For macOS
+#include <filesystem>
 #include <fstream>
 #include <sys/wait.h>
 
@@ -100,10 +101,24 @@ nlohmann::json deserialize(const string& json) {
 void callAndStopMain() {
 	auto dir = TmpDir(__func__);
 	auto confFilePath = dir.path() / "flexisip.conf";
-	ofstream(confFilePath) << "[global]" << '\n'
-	                       << "enable-snmp=true" << '\n'
-	                       << "[presence-server]" << '\n'
-	                       << "long-term-enabled=true" << '\n';
+	auto confFile = ofstream(confFilePath);
+	confFile << "[global]" << '\n'
+	         << "enable-snmp=true" << '\n'
+	         << "transports=sip:127.0.0.1:0" << '\n';
+#ifdef ENABLE_PRESENCE
+	confFile << "[presence-server]" << '\n'
+	         << "long-term-enabled=true" << '\n'
+	         << "transports=sip:127.0.0.1:0;transport=tcp" << '\n';
+#endif
+#ifdef ENABLE_REGEVENT
+	confFile << "[regevent-server]" << '\n'
+	         << "transport=sip:127.0.0.1:0;transport=tcp" << '\n';
+#endif
+#ifdef ENABLE_B2BUA
+	confFile << "[b2bua-server]" << '\n'
+	         << "transport=sip:127.0.0.1:0;transport=tcp" << '\n';
+#endif
+	confFile.close();
 
 	vector<const char*> args{
 	    "flexisip",
@@ -130,8 +145,13 @@ void callAndStopMain() {
 		::_exit(returnValue);
 	}
 
-	// Short wait to ensure that main loop starts.
-	this_thread::sleep_for(1s);
+	// Wait for the CLI socket of the child process to show up: on slow machines the server startup
+	// can take longer than one second.
+	const auto cliSocket = "/tmp/flexisip-proxy-"s + to_string(childPid);
+	const auto beforePlus10 = std::chrono::system_clock::now() + 10s;
+	while (!filesystem::exists(cliSocket) && beforePlus10 >= std::chrono::system_clock::now()) {
+		this_thread::sleep_for(50ms);
+	}
 
 	// Sent a valid request with cli to check that the server runs.
 	{

@@ -31,6 +31,7 @@
 #include "sofia-wrapper/nta-agent.hh"
 #include "sofia-wrapper/sip-header-private.hh"
 #include "utils/bc-utils.hh"
+#include "utils/listening-socket.hh"
 #include "utils/server/proxy-server.hh"
 #include "utils/string-utils.hh"
 #include "utils/test-patterns/agent-test.hh"
@@ -61,27 +62,28 @@ private:
 		globalCfg->get<ConfigString>("tls-certificates-file")->set(mTmpDir.path() / "agent.pem");
 		globalCfg->get<ConfigString>("tls-certificates-private-key")->set(mTmpDir.path() / "agent.pem");
 		globalCfg->get<ConfigString>("tls-certificates-ca-file")->set(mTmpDir.path() / "cafile.pem");
-		globalCfg->get<ConfigStringList>("transports")->set("sips:localhost:6060;maddr=127.0.0.2 sips:localhost:6062");
+		globalCfg->get<ConfigStringList>("transports")
+		    ->set("sips:localhost:" + mFirstPort + ";maddr=127.0.0.2 sips:localhost:" + mSecondPort);
 		globalCfg->get<ConfigStringList>("aliases")->set("localhost aRandomAlias 8.8.8.8");
 
 		cfg.getRoot()->get<GenericStruct>("module::DoSProtection")->get<ConfigBoolean>("enabled")->set("true");
 	}
 
 	void testExec() override {
-		// 6060
-		BC_ASSERT_TRUE(mAgent->isUs("localhost", "6060", false));  // hostname
-		BC_ASSERT_TRUE(mAgent->isUs("localhost.", "6060", false)); // hostname
-		BC_ASSERT_TRUE(mAgent->isUs("127.0.0.1", "6060", false));  // resolved ipv4
-		BC_ASSERT_TRUE(mAgent->isUs("::1", "6060", false));        // resolved ipv6
-		BC_ASSERT_TRUE(mAgent->isUs("[::1]", "6060", false));      // resolved ipv6
-		BC_ASSERT_TRUE(mAgent->isUs("127.0.0.2", "6060", false));  // maddr binding
+		// First transport
+		BC_ASSERT_TRUE(mAgent->isUs("localhost", mFirstPort.c_str(), false));  // hostname
+		BC_ASSERT_TRUE(mAgent->isUs("localhost.", mFirstPort.c_str(), false)); // hostname
+		BC_ASSERT_TRUE(mAgent->isUs("127.0.0.1", mFirstPort.c_str(), false));  // resolved ipv4
+		BC_ASSERT_TRUE(mAgent->isUs("::1", mFirstPort.c_str(), false));        // resolved ipv6
+		BC_ASSERT_TRUE(mAgent->isUs("[::1]", mFirstPort.c_str(), false));      // resolved ipv6
+		BC_ASSERT_TRUE(mAgent->isUs("127.0.0.2", mFirstPort.c_str(), false));  // maddr binding
 
-		// 6062
-		BC_ASSERT_TRUE(mAgent->isUs("localhost", "6062", false));  // hostname
-		BC_ASSERT_TRUE(mAgent->isUs("localhost.", "6062", false)); // hostname
-		BC_ASSERT_TRUE(mAgent->isUs("127.0.0.1", "6062", false));  // resolved ipv4 or auto binding
-		BC_ASSERT_TRUE(mAgent->isUs("::1", "6062", false));        // resolved ipv6 or auto binding
-		BC_ASSERT_TRUE(mAgent->isUs("[::1]", "6062", false));      // resolved ipv6 or auto binding
+		// Second transport
+		BC_ASSERT_TRUE(mAgent->isUs("localhost", mSecondPort.c_str(), false));  // hostname
+		BC_ASSERT_TRUE(mAgent->isUs("localhost.", mSecondPort.c_str(), false)); // hostname
+		BC_ASSERT_TRUE(mAgent->isUs("127.0.0.1", mSecondPort.c_str(), false));  // resolved ipv4 or auto binding
+		BC_ASSERT_TRUE(mAgent->isUs("::1", mSecondPort.c_str(), false));        // resolved ipv6 or auto binding
+		BC_ASSERT_TRUE(mAgent->isUs("[::1]", mSecondPort.c_str(), false));      // resolved ipv6 or auto binding
 
 		// With aliases
 		BC_ASSERT_TRUE(mAgent->isUs("aRandomAlias", "evenWithABadPort", true));
@@ -89,17 +91,17 @@ private:
 
 		// No match without aliases
 		BC_ASSERT_FALSE(mAgent->isUs("localhost", "badPort", false));
-		BC_ASSERT_FALSE(mAgent->isUs("badHost", "6060", false));
+		BC_ASSERT_FALSE(mAgent->isUs("badHost", mFirstPort.c_str(), false));
 
 		// No match with aliases
-		BC_ASSERT_FALSE(mAgent->isUs("anotherRandomAlias", "6060", true));
+		BC_ASSERT_FALSE(mAgent->isUs("anotherRandomAlias", mFirstPort.c_str(), true));
 
 		// No match with host in aliases but not the correct port
 		BC_ASSERT_FALSE(mAgent->isUs("localhost", "badPort", true));
 
 		// No match with empty host
-		BC_ASSERT_FALSE(mAgent->isUs("", "6060", true));
-		BC_ASSERT_FALSE(mAgent->isUs(nullptr, "6060", true));
+		BC_ASSERT_FALSE(mAgent->isUs("", mFirstPort.c_str(), true));
+		BC_ASSERT_FALSE(mAgent->isUs(nullptr, mFirstPort.c_str(), true));
 
 		// No match with empty port (compares with default port) when not checking aliases
 		BC_ASSERT_FALSE(mAgent->isUs("localhost", "", false));
@@ -109,6 +111,9 @@ private:
 		BC_ASSERT_TRUE(mAgent->isUs("localhost", "", true));
 		BC_ASSERT_TRUE(mAgent->isUs("localhost", nullptr, true));
 	}
+
+	const string mFirstPort{to_string(pickFreePort())};
+	const string mSecondPort{to_string(pickFreePort())};
 
 	TmpDir mTmpDir{"TransportsAndIsUsTest"};
 };
@@ -150,8 +155,8 @@ protected:
 	template <typename T>
 	TransportConfig(T&& protoName) : mProtoName{std::forward<T>(protoName)} {}
 
-	string mHost{"127.0.0.1"}; /**< Listening address of the Agent */
-	string mPort{"6060"};      /**< Listening port of the Agent */
+	string mHost{"127.0.0.1"};                       /**< Listening address of the Agent */
+	string mPort{to_string(pickFreePort())}; /**< Listening port of the Agent */
 	string mProtoName;         /**< String that describe the protocol used for the test ('TCP' or 'TLS'). */
 	bool mUseOutbound{true};   /**< Place 'Supported: outbound' header in the REGISTER request. */
 };
@@ -407,7 +412,7 @@ private:
 	// Private methods
 	void onAgentConfiguration(ConfigManager& cfg) override {
 		const auto* globalSection = cfg.getRoot()->get<GenericStruct>("global");
-		globalSection->get<ConfigValue>("transports")->set(kProxyURI);
+		globalSection->get<ConfigValue>("transports")->set(mProxyURI);
 		globalSection->get<ConfigValue>("aliases")->set("localhost "s + kDomain);
 	}
 
@@ -428,7 +433,7 @@ private:
 
 		// Instantiate the client and send the request through an outgoing transaction
 		auto client = NtaAgent{mRoot, "sip:127.0.0.1:0"};
-		auto transaction = client.createOutgoingTransaction(std::move(optionRequest), kProxyURI);
+		auto transaction = client.createOutgoingTransaction(std::move(optionRequest), mProxyURI);
 
 		// Wait for the transaction completion and check that the server has replied 200.
 		BC_ASSERT_TRUE(waitFor([transaction]() { return transaction->isCompleted(); }, 1s));
@@ -437,12 +442,10 @@ private:
 
 	// Private attributes
 	static constexpr auto kDomain = "sip.example.org";
-	static constexpr auto kProxyPort = "6060";
-	static const std::string kProxyURI;
-};
 
-const std::string ReplyToOptionRequestTest::kProxyURI =
-    "sip:"s + kDomain + ":" + kProxyPort + ";maddr=127.0.0.1;transport=tcp";
+	const std::string mProxyURI{
+	    "sip:"s + kDomain + ":" + to_string(pickFreePort()) + ";maddr=127.0.0.1;transport=tcp"};
+};
 
 void proxyDoesNotStartWithInvalidCertificates() {
 	auto dir = TmpDir("certs-");

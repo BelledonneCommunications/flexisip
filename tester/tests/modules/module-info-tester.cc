@@ -169,6 +169,7 @@ void moduleReplacement() {
 	dummyRouterConf->get<ConfigValue>(routerParamName)->set("true");
 
 	// Check the loading of module by creating and starting the agent.
+	rootCfg.get<GenericStruct>("global")->get<ConfigValue>("transports")->set("sip:127.0.0.1:0");
 	auto root = std::make_shared<sofiasip::SuRoot>();
 	auto authDb = std::make_shared<AuthDb>(cfg);
 	auto registrarDb = std::make_shared<RegistrarDb>(root, cfg);

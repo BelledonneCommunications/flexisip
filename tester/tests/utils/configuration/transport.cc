@@ -247,13 +247,12 @@ void bindAddressInvalidUri() {
 }
 
 void setBindaddress() {
-	const auto config = emptyCoreConfig();
+	const auto core = tester::minimalCore();
+	const auto config = core->getConfig();
 
 	const ConfigString parameter{"transport", "", "sip:127.0.0.2", 0};
 	configuration_utils::setBindAddress(config, &parameter);
 	BC_ASSERT_CPP_EQUAL(config->getString("sip", "bind_address", ""), "127.0.0.2");
-	auto core = linphone::Factory::get()->createCoreWithConfig(config, nullptr);
-	core->enableDatabase(false);
 	core->start();
 }
 

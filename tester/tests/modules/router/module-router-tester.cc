@@ -44,29 +44,29 @@ namespace flexisip::tester {
 namespace {
 
 void fallbackRouteFilter() {
-	const auto fallbackPort = 8282;
+	bool requestReceived = false;
+	belle_sip::Agent belleSipUtilsFallback{
+	    "0.0.0.0",
+	    BELLE_SIP_LISTENING_POINT_RANDOM_PORT,
+	    "TCP",
+	    static_cast<belle_sip::Agent::ProcessResponseStatusCb>(nullptr),
+	    [&requestReceived](const belle_sip_request_event_t*) { requestReceived = true; },
+	};
+	const auto fallbackPort = belleSipUtilsFallback.getListeningPort();
 	Server server{{
 	    {"module::DoSProtection/enabled", "false"},
 	    {"module::Registrar/reg-domains", "127.0.0.1"},
 	    {"module::Router/enabled", "true"},
-	    {"module::Router/fallback-route", "sip:127.0.0.1:" + to_string(fallbackPort) + ";transport=udp"},
+	    {"module::Router/fallback-route", "sip:127.0.0.1:" + to_string(fallbackPort) + ";transport=tcp"},
 	    {"module::Router/fallback-route-filter", "request.method != 'INVITE'"},
 	}};
 	server.start();
 
-	bool requestReceived = false;
-	belle_sip::Agent belleSipUtilsFallback{
-	    "0.0.0.0",
-	    fallbackPort,
-	    "UDP",
-	    static_cast<belle_sip::Agent::ProcessResponseStatusCb>(nullptr),
-	    [&requestReceived](const belle_sip_request_event_t*) { requestReceived = true; },
-	};
 	bool responseReceived = false;
 	belle_sip::Agent belleSipUtils{
 	    "0.0.0.0",
 	    BELLE_SIP_LISTENING_POINT_RANDOM_PORT,
-	    "UDP",
+	    "TCP",
 	    [&responseReceived](int status) {
 		    if (status != 100) {
 			    BC_ASSERT_CPP_EQUAL(status, 200);
@@ -78,11 +78,12 @@ void fallbackRouteFilter() {
 	// Send a request matching the filter.
 	stringstream requestMatchingFilter{};
 	requestMatchingFilter << "OPTIONS sip:participant1@127.0.0.1:" << server.getFirstPort() << " SIP/2.0\r\n"
-	                      << "Via: SIP/2.0/UDP 10.10.10.10:5060;branch=z9hG4bK1439638806\r\n"
+	                      << "Via: SIP/2.0/TCP 10.10.10.10:5060;branch=z9hG4bK1439638806\r\n"
 	                      << "From: <sip:anthony@127.0.0.1>;tag=465687829\r\n"
 	                      << "To: <sip:participant1@127.0.0.1>\r\n"
 	                      << "CSeq: 1 OPTIONS\r\n"
 	                      << "Call-ID: 1053183492\r\n"
+	                      << "Route: <sip:127.0.0.1:" << server.getFirstPort() << ";transport=tcp;lr>\r\n"
 	                      << "Contact: <sip:jehan-mac@192.168.1.8:5062>\r\n"
 	                      << "Max-Forwards: 70\r\n"
 	                      << "User-Agent: BelleSipUtils\r\n"
@@ -105,7 +106,7 @@ void fallbackRouteFilter() {
 	belle_sip::Agent belleSipUtilsBis{
 	    "0.0.0.0",
 	    BELLE_SIP_LISTENING_POINT_RANDOM_PORT,
-	    "UDP",
+	    "TCP",
 	    [&responseReceived](int status) {
 		    if (status != 100) {
 			    BC_ASSERT_CPP_EQUAL(status, 404);
@@ -118,11 +119,12 @@ void fallbackRouteFilter() {
 	// This time we send a request not matching the filter...
 	stringstream requestNotMatchingFilter{};
 	requestNotMatchingFilter << "INVITE sip:participant1@127.0.0.1:" << server.getFirstPort() << " SIP/2.0\r\n"
-	                         << "Via: SIP/2.0/UDP 10.10.10.10:5060;branch=z9hG4bK1439638806\r\n"
+	                         << "Via: SIP/2.0/TCP 10.10.10.10:5060;branch=z9hG4bK1439638806\r\n"
 	                         << "From: <sip:anthony@127.0.0.1>;tag=465687829\r\n"
 	                         << "To: <sip:participant1@127.0.0.1>\r\n"
 	                         << "CSeq: 1 INVITE\r\n"
 	                         << "Call-ID: 1053183493\r\n"
+	                         << "Route: <sip:127.0.0.1:" << server.getFirstPort() << ";transport=tcp;lr>\r\n"
 	                         << "Contact: <sip:jehan-mac@192.168.1.8:5062>\r\n"
 	                         << "Max-Forwards: 70\r\n"
 	                         << "User-Agent: BelleSipUtils\r\n"
@@ -326,7 +328,7 @@ void messageExpires() {
 	Database db{};
 	Server server{[&db]() {
 		auto config = db.configAsMap();
-		config.emplace("global/transports", "sip:127.0.0.1:0;transport=udp");
+		config.emplace("global/transports", "sip:127.0.0.1:0;transport=tcp");
 		config.emplace("module::Registrar/reg-domains", "127.0.0.1");
 		return config;
 	}()};
@@ -336,7 +338,7 @@ void messageExpires() {
 	belle_sip::Agent belleSipUtils{
 	    "0.0.0.0",
 	    0,
-	    "UDP",
+	    "TCP",
 	    [&response](int status) {
 		    if (status != 100) {
 			    response.push_back(status);
@@ -349,7 +351,7 @@ void messageExpires() {
 	inserter.setAor("sip:message_expires@127.0.0.1")
 	    .setExpire(0s)
 	    .setContactParams({"message-expires=1609"})
-	    .insert({"sip:message_expires@127.0.0.1:" + to_string(belleSipUtils.getListeningPort())});
+	    .insert({"sip:message_expires@127.0.0.1:" + to_string(belleSipUtils.getListeningPort()) + ";transport=tcp"});
 
 	CoreAssert asserter{server, belleSipUtils};
 	asserter.wait([&inserter] { return LOOP_ASSERTION(inserter.finished()); }).hard_assert_passed();
@@ -366,6 +368,7 @@ void messageExpires() {
 	           << "To: <sip:message_expires@127.0.0.1>\r\n"
 	           << "CSeq: 20 OPTIONS\r\n"
 	           << "Call-ID: stub-call-id-1\r\n"
+	           << "Route: <sip:127.0.0.1:" << server.getFirstPort() << ";transport=tcp;lr>\r\n"
 	           << "Content-Length: 0\r\n\r\n";
 	belleSipUtils.sendRawRequest(rawRequest.str());
 
@@ -376,6 +379,7 @@ void messageExpires() {
 	           << "To: <sip:message_expires@127.0.0.1>\r\n"
 	           << "CSeq: 20 MESSAGE\r\n"
 	           << "Call-ID: stub-call-id-2\r\n"
+	           << "Route: <sip:127.0.0.1:" << server.getFirstPort() << ";transport=tcp;lr>\r\n"
 	           << "Content-Type: text/plain\r\n"
 	           << "Content-Length: 0\r\n\r\n";
 	belleSipUtils.sendRawRequest(rawRequest.str());
@@ -588,7 +592,7 @@ void customNoContactReturnCode(bool insertContactWithLowExpire) {
 	belle_sip::Agent belleSipUtils{
 	    "0.0.0.0",
 	    BELLE_SIP_LISTENING_POINT_RANDOM_PORT,
-	    "UDP",
+	    "TCP",
 	    [&customReturnCode, &responseReceived](int status) {
 		    if (status != 100) {
 			    BC_ASSERT_CPP_EQUAL(status, customReturnCode);
@@ -609,12 +613,13 @@ void customNoContactReturnCode(bool insertContactWithLowExpire) {
 	const auto requestUri = aor + ":"s + server.getFirstPort();
 	stringstream request{};
 	request << "OPTIONS " << requestUri << " SIP/2.0\r\n"
-	        << "Via: SIP/2.0/UDP 127.0.0.1:" << belleSipUtils.getListeningPort()
+	        << "Via: SIP/2.0/TCP 127.0.0.1:" << belleSipUtils.getListeningPort()
 	        << ";branch=z9hG4bK.custom-no-contact\r\n"
 	        << "From: <sip:caller@127.0.0.1>;tag=custom-no-contact-from\r\n"
 	        << "To: <sip:no-contact@127.0.0.1>\r\n"
 	        << "CSeq: 1 OPTIONS\r\n"
 	        << "Call-ID: custom-no-contact-return-code\r\n"
+	        << "Route: <sip:127.0.0.1:" << server.getFirstPort() << ";transport=tcp;lr>\r\n"
 	        << "Max-Forwards: 70\r\n"
 	        << "Content-Length: 0\r\n\r\n";
 	belleSipUtils.sendRawRequest(request.str());

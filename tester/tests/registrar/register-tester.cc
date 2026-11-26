@@ -158,15 +158,12 @@ void insertContact(Agent& agent, const string& sipUri, const string& paramList) 
 /**
  * Send REGISTER requests
  */
-void sendRegisterRequest(const shared_ptr<SuRoot>& root,
-                         const string& sipUri,
-                         const string& paramList,
-                         const string& uuid) {
+void sendRegisterRequest(const Server& proxy, const string& sipUri, const string& paramList, const string& uuid) {
 
 	belle_sip::Agent belleSipUtils{
 	    "0.0.0.0",
 	    BELLE_SIP_LISTENING_POINT_RANDOM_PORT,
-	    "UDP",
+	    "TCP",
 	    [](int status) {
 		    if (status != 100) {
 			    BC_ASSERT_CPP_EQUAL(status, 200);
@@ -177,8 +174,8 @@ void sendRegisterRequest(const shared_ptr<SuRoot>& root,
 	};
 
 	stringstream request{};
-	request << "REGISTER sip:127.0.0.1:5160 SIP/2.0\r\n"
-	        << "Via: SIP/2.0/UDP 10.10.10.10:5060;branch=z9hG4bK1439638806\r\n"
+	request << "REGISTER sip:127.0.0.1:" << proxy.getFirstPort() << ";transport=tcp SIP/2.0\r\n"
+	        << "Via: SIP/2.0/TCP 10.10.10.10:5060;branch=z9hG4bK1439638806\r\n"
 	        << "From: <" << sipUri << ">;tag=465687829\r\n"
 	        << "To: <" << sipUri << ">\r\n"
 	        << "Call-ID: call-id-" << notSoRandomId++ << "\r\n"
@@ -194,7 +191,7 @@ void sendRegisterRequest(const shared_ptr<SuRoot>& root,
 	// If after 5s nothing is received we break the loop and the test should fail.
 	expectedResponseReceived++;
 
-	CoreAssert{root, belleSipUtils}
+	CoreAssert{proxy, belleSipUtils}
 	    .wait([]() { return LOOP_ASSERTION(responseReceived == expectedResponseReceived); })
 	    .hard_assert_passed();
 }
@@ -208,9 +205,10 @@ void checkResultInDb(Agent& agent,
 	CoreAssert{agent}.wait([]() { return LOOP_ASSERTION(fetchingDone == expectedFetchingDone); }).hard_assert_passed();
 }
 
-void startTest(Agent& agent) {
+void startTest(Server& proxy) {
 	// Starting Flexisip
-	agent.start("", "");
+	proxy.start();
+	auto& agent = *proxy.getAgent();
 
 	// FCM
 	insertContact(agent, "sip:fcm1@sip.example.org", "pn-provider=fcm;pn-prid=aFcmToken;pn-param=aProjectId");
@@ -286,99 +284,98 @@ void startTest(Agent& agent) {
 	sleep(1);
 
 	// FCM
-	const auto& root = agent.getRoot();
-	sendRegisterRequest(root, "sip:fcm1@sip.example.org", "pn-provider=fcm;pn-prid=aFcmToken;pn-param=aProjectId",
+	sendRegisterRequest(proxy, "sip:fcm1@sip.example.org", "pn-provider=fcm;pn-prid=aFcmToken;pn-param=aProjectId",
 	                    "fcm1Reg");
-	sendRegisterRequest(root, "sip:fcm2@sip.example.org",
+	sendRegisterRequest(proxy, "sip:fcm2@sip.example.org",
 	                    "pn-provider=fcm;pn-prid=aOtherUniqueFcmToken;pn-param=aOtherUniqueProjectId", "fcm2Reg");
-	sendRegisterRequest(root, "sip:fcm3@sip.example.org",
+	sendRegisterRequest(proxy, "sip:fcm3@sip.example.org",
 	                    "pn-provider=fcm;pn-prid=aOtherUniqueFcmToken;pn-param=aProjectId", "fcm3Reg");
-	sendRegisterRequest(root, "sip:fcm4@sip.example.org",
+	sendRegisterRequest(proxy, "sip:fcm4@sip.example.org",
 	                    "pn-provider=fcm;pn-prid=aFcmToken;pn-param=aOtherUniqueProjectId", "fcm4Reg");
 
 	// APNS (simple ones)
-	sendRegisterRequest(root, "sip:apns1@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns1@sip.example.org",
 	                    "pn-provider=apns;pn-prid=aRemoteToken;pn-param=aProjectId.aBundleId", "apns1Reg");
-	sendRegisterRequest(root, "sip:apns2@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns2@sip.example.org",
 	                    "pn-provider=apns.dev;pn-prid=aOtherUniqueRemoteToken;pn-param=aProjectId.aBundleId",
 	                    "apns2Reg");
-	sendRegisterRequest(root, "sip:apns3@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns3@sip.example.org",
 	                    "pn-provider=apns;pn-prid=aPushKitToken;pn-param=aOtherUniqueProjectId.aBundleId.voip",
 	                    "apns3Reg");
 
 	// APNS (with 2 tokens)
-	sendRegisterRequest(root, "sip:apns4@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns4@sip.example.org",
 	                    "pn-provider=apns;pn-prid=RemoteToken:remote&aPushKitToken:"
 	                    "voip;pn-param=aProjectID.aBundleID.voip&remote",
 	                    "apns4Reg");
-	sendRegisterRequest(root, "sip:apns5@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns5@sip.example.org",
 	                    "pn-provider=apns;pn-prid=aOtherUniqueRemoteToken:remote&aPushKitToken:"
 	                    "voip;pn-param=aProjectID.aBundleID.remote&voip",
 	                    "apns5Reg");
-	sendRegisterRequest(root, "sip:apns6@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns6@sip.example.org",
 	                    "pn-provider=apns;pn-prid=aRemoteToken:remote&aOtherUniquePushKitToken:"
 	                    "voip;pn-param=aProjectID.aBundleID.remote&voip",
 	                    "apns6Reg");
-	sendRegisterRequest(root, "sip:apns7@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns7@sip.example.org",
 	                    "pn-provider=apns;pn-prid=aPushKitToken:voip&aRemoteToken:remote;pn-param="
 	                    "aOtherUniqueProjectID.aBundleID.remote&voip",
 	                    "apns7Reg");
-	sendRegisterRequest(root, "sip:apns8@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns8@sip.example.org",
 	                    "pn-provider=apns;pn-prid=aRemoteToken:CrashTest&aPushKitToken-butnotwellformated;pn-param="
 	                    "aBadFormattedProjectID-aBundleID-remote-voip",
 	                    "apns8Reg");
-	sendRegisterRequest(root, "sip:apns9@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns9@sip.example.org",
 	                    "pn-provider=apns;pn-prid=RemoteToken:remote-aPushKitToken:"
 	                    "voip;pn-param=aProjectID.aBundleID.remote&voip",
 	                    "apns9Reg");
-	sendRegisterRequest(root, "sip:apns10@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns10@sip.example.org",
 	                    "pn-provider=apns;pn-prid=&blablabla:remote;pn-param=aProjectID.aBundleID.remote&voip",
 	                    "apns10Reg");
-	sendRegisterRequest(root, "sip:apns11@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns11@sip.example.org",
 	                    "pn-provider=apns;pn-prid=:remote&:voip;pn-param=aProjectID.aBundleID.remote&voip",
 	                    "apns11Reg");
-	sendRegisterRequest(root, "sip:apns12@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns12@sip.example.org",
 	                    "pn-provider=apns;pn-prid=RemoteToken:remote&aPushKitToken:"
 	                    "voip;pn-param=aProjectID.aBundleID_remote&voip",
 	                    "apns12Reg");
-	sendRegisterRequest(root, "sip:apns13@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns13@sip.example.org",
 	                    "pn-provider=apns;pn-prid=RemoteToken:remote&aPushKitToken:"
 	                    "voip;pn-param=aProjectID_aBundleID_remote&voip",
 	                    "apns13Reg");
 
 	// Multiple entries with same tokens
-	sendRegisterRequest(root, "sip:elisa@sip.example.org",
+	sendRegisterRequest(proxy, "sip:elisa@sip.example.org",
 	                    "pn-provider=apns;pn-prid=aRemoteToken:remote&aPushKitToken:voip;pn-"
 	                    "param=aProjectID.aBundleID.remote&voip",
 	                    "elisa1");
 	sleep(1);
-	sendRegisterRequest(root, "sip:elisa@sip.example.org",
+	sendRegisterRequest(proxy, "sip:elisa@sip.example.org",
 	                    "pn-provider=apns;pn-prid=aRemoteToken:remote&aPushKitToken:voip;pn-"
 	                    "param=aProjectID.aBundleID.remote&voip",
 	                    "elisa10");
 	sleep(1);
-	sendRegisterRequest(root, "sip:elisa@sip.example.org",
+	sendRegisterRequest(proxy, "sip:elisa@sip.example.org",
 	                    "pn-provider=apns;pn-prid=aRemoteToken:remote&aPushKitToken:voip;pn-"
 	                    "param=aProjectID.aBundleID.remote&voip",
 	                    "elisa20");
 	sleep(1);
-	sendRegisterRequest(root, "sip:elisa@sip.example.org",
+	sendRegisterRequest(proxy, "sip:elisa@sip.example.org",
 	                    "pn-provider=apns;pn-prid=aRemoteToken:remote&aPushKitToken:voip;pn-"
 	                    "param=aProjectID.aBundleID.remote&voip",
 	                    "elisa15");
 
 	// Legacy contact parameters (apple)
-	sendRegisterRequest(root, "sip:apns14@sip.example.org", "pn-type=apple;pn-tok=aRemoteToken;app-id=aBundleId.prod",
+	sendRegisterRequest(proxy, "sip:apns14@sip.example.org", "pn-type=apple;pn-tok=aRemoteToken;app-id=aBundleId.prod",
 	                    "apns14Reg");
-	sendRegisterRequest(root, "sip:apns15@sip.example.org", "pn-type=apple;pn-tok=aRemoteToken;app-id=aBundleId.dev",
+	sendRegisterRequest(proxy, "sip:apns15@sip.example.org", "pn-type=apple;pn-tok=aRemoteToken;app-id=aBundleId.dev",
 	                    "apns15Reg");
-	sendRegisterRequest(root, "sip:apns16@sip.example.org",
+	sendRegisterRequest(proxy, "sip:apns16@sip.example.org",
 	                    "pn-type=apple;pn-tok=aOtherUniqueRemoteToken;app-id=aBundleId.prod", "apns16Reg");
 
 	// Legacy contact parameters (firebase)
-	sendRegisterRequest(root, "sip:fcm5@sip.example.org", "pn-type=google;pn-tok=aToken;app-id=aProjectId", "fcm5Reg");
-	sendRegisterRequest(root, "sip:fcm6@sip.example.org", "pn-type=firebase;pn-tok=aOtherUniqueToken;app-id=aProjectId",
-	                    "fcm6Reg");
+	sendRegisterRequest(proxy, "sip:fcm5@sip.example.org", "pn-type=google;pn-tok=aToken;app-id=aProjectId", "fcm5Reg");
+	sendRegisterRequest(proxy, "sip:fcm6@sip.example.org",
+	                    "pn-type=firebase;pn-tok=aOtherUniqueToken;app-id=aProjectId", "fcm6Reg");
 
 	// FCM
 	// Same prid and param --> replaced
@@ -440,22 +437,13 @@ void startTest(Agent& agent) {
 }
 
 void duplicatePushTokenRegisterInternalDbTest() {
-	const auto& root = make_shared<SuRoot>();
-	// Agent initialization
-	const auto& cfg = make_shared<ConfigManager>();
-	cfg->load(bcTesterRes("config/flexisip_register.conf"));
-
-	const auto* registrarConf = cfg->getRoot()->get<GenericStruct>("module::Registrar");
-	registrarConf->get<ConfigStringList>("reg-domains")->set("sip.example.org");
-	const auto& agent = make_shared<Agent>(root, cfg, make_shared<AuthDb>(cfg), make_shared<RegistrarDb>(root, cfg),
-	                                       SpacesStore::make(root, cfg, nullptr));
-	startTest(*agent);
+	Server proxy{};
+	startTest(proxy);
 }
 
 void duplicatePushTokenRegisterRedisTest() {
 	RedisServer redis{};
-	Server proxyServer({
-	    {"global/transports", "sip:*:5160"},
+	Server proxy({
 	    {"global/aliases", "127.0.0.1"},
 	    {"module::Registrar/reg-domains", "sip.example.org"},
 	    {"module::Registrar/db-implementation", "redis"},
@@ -463,7 +451,7 @@ void duplicatePushTokenRegisterRedisTest() {
 	    {"module::Registrar/redis-server-port", to_string(redis.port())},
 	    {"module::DoSProtection/enabled", "false"},
 	});
-	startTest(*proxyServer.getAgent());
+	startTest(proxy);
 }
 
 // Check that a REGISTER request with an invalid contact added after a valid contact is detected and leads to a 400 -

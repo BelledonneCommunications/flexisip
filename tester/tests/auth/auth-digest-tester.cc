@@ -243,7 +243,7 @@ void digestQopProxyAuth() {
 						+ contact + " clrtxt:"+ pwd + " ;\n");
 	// clang-format on
 	TempFile authFile(authDb);
-	TempFile regFile("<" + clientA2 + "> <sip:127.0.0.1:5460>");
+	TempFile regFile("<" + clientA2 + "> <sip:127.0.0.1:1234>");
 
 	Server proxy({{"module::Registrar/reg-domains", "*"},
 	              {"module::Registrar/static-records-file", regFile.getFilename()},
@@ -478,7 +478,7 @@ void acceptAnonymousMessage() {
 						+ contact + " clrtxt:"+ pwd + " ;\n");
 	// clang-format on
 	TempFile authFile(authDb);
-	TempFile regFile("<" + clientA2 + "> <sip:127.0.0.1:5460>");
+	TempFile regFile("<" + clientA2 + "> <sip:127.0.0.1:1234>");
 
 	Server proxy({{"module::Registrar/reg-domains", "*"},
 	              {"module::Registrar/static-records-file", regFile.getFilename()},
@@ -542,7 +542,7 @@ void rejectIdentityFraudMessage() {
 						+ anotherContact + " clrtxt:anotherPassword ;\n");
 	// clang-format on
 	TempFile authFile(authDb);
-	TempFile regFile("<" + clientA2 + "> <sip:127.0.0.1:5460>");
+	TempFile regFile("<" + clientA2 + "> <sip:127.0.0.1:1234>");
 
 	Server proxy({{"module::Registrar/reg-domains", "*"},
 	              {"module::Registrar/static-records-file", regFile.getFilename()},

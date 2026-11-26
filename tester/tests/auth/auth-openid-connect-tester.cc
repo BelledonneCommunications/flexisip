@@ -264,7 +264,7 @@ void bearerMsgOfAToB() {
 
 	// register clientB contact address
 	const auto& regFileB = sSuiteScope->dir.path() / "regFileB";
-	ofstream(regFileB) << "<" << clientB << "> <sip:127.0.0.1:5460>";
+	ofstream(regFileB) << "<" << clientB << "> <sip:127.0.0.1:1234>";
 	Server proxyB(
 	    {
 	        {"module::Registrar/reg-domains", domainB},
@@ -287,7 +287,7 @@ void bearerMsgOfAToB() {
 
 	// register clientB contact address to proxyB
 	const auto& regFileA = sSuiteScope->dir.path() / "regFileA";
-	ofstream(regFileA) << "<" << clientB << "> <sip:127.0.0.1::" << proxyB.getFirstPort() << ">";
+	ofstream(regFileA) << "<" << clientB << "> <sip:127.0.0.1:" << proxyB.getFirstPort() << ">";
 
 	Server proxyA(
 	    {

@@ -63,7 +63,6 @@ void answerCallThenHangUp() {
 	const auto httpPort = httpServer->getFirstPort();
 
 	Server server{{
-	    {"global/transports", "sip:127.0.0.1"},
 	    {"voicemail-server/transport", "sip:flexisip-voicemail@localhost:0;maddr=127.0.0.1;transport=tcp"},
 	    {"voicemail-server/default-announcement-path", audioFile},
 	    {"voicemail-server/voicemail-announcement-path", audioFile},
@@ -300,7 +299,6 @@ void answerCallThenHangUpBeforeAnnounce() {
 	const auto httpPort = httpServer->getFirstPort();
 
 	Server server{{
-	    {"global/transports", "sip:127.0.0.1"},
 	    {"voicemail-server/transport", "sip:flexisip-voicemail@localhost:0;maddr=127.0.0.1;transport=tcp"},
 	    {"voicemail-server/default-announcement-path", audioFile},
 	    {"voicemail-server/voicemail-announcement-path", audioFile},
@@ -360,13 +358,13 @@ void transportInitialization() {
 	const TmpDir tmpStorageDir{"voicemail-storage"};
 
 	Server server{{
-	    {"global/transports", "sip:127.0.0.1"},
 	    {"voicemail-server/transport", "sip:flexisip-voicemail@127.0.0.1:0;transport=tcp"},
 	    {"voicemail-server/default-announcement-path", audioFile},
 	    {"voicemail-server/voicemail-announcement-path", audioFile},
 	    {"voicemail-server/beep-sound-path", beepFile},
 	    {"voicemail-server/voicemail-storage-path", tmpStorageDir.path()},
-	    {"global::flexiapi/url", "https://127.0.0.1:443"},
+	    // No flexiapi request is made in this test; the unbound port makes sure of it.
+	    {"global::flexiapi/url", "https://127.0.0.1:1234"},
 	    {"global::flexiapi/api-key", "aRandomToken"},
 	}};
 	const auto& agent = server.getAgent();

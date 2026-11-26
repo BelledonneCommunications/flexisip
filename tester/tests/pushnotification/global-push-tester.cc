@@ -67,7 +67,7 @@ public:
 		cfg.getRoot()
 		    ->get<GenericStruct>("global")
 		    ->get<ConfigValue>("transports")
-		    ->set("sip:127.0.0.1:5660;transport=tcp");
+		    ->set("sip:127.0.0.1:0;transport=tcp");
 		cfg.getRoot()->get<GenericStruct>("module::DoSProtection")->get<ConfigValue>("enabled")->set("false");
 		cfg.getRoot()->get<GenericStruct>("module::MediaRelay")->get<ConfigValue>("enabled")->set("false");
 		cfg.getRoot()->get<GenericStruct>("module::Router")->get<ConfigValue>("fork-late")->set("true");
@@ -193,7 +193,7 @@ protected:
 		cfg.getRoot()
 		    ->get<GenericStruct>("global")
 		    ->get<ConfigValue>("transports")
-		    ->set("sip:127.0.0.1:5960;transport=tcp");
+		    ->set("sip:127.0.0.1:0;transport=tcp");
 		cfg.getRoot()->get<GenericStruct>("module::DoSProtection")->get<ConfigValue>("enabled")->set("false");
 		cfg.getRoot()->get<GenericStruct>("module::MediaRelay")->get<ConfigValue>("enabled")->set("false");
 		cfg.getRoot()->get<GenericStruct>("module::Router")->get<ConfigValue>("fork-late")->set("true");
@@ -209,7 +209,7 @@ protected:
 
 		// Test specific
 		cfg.getRoot()->get<GenericStruct>("module::PushNotification");
-		pushCfg->get<ConfigValue>("external-push-uri")->set("https://127.0.0.1:3000/genericMessage");
+		pushCfg->get<ConfigValue>("external-push-uri")->set("https://127.0.0.1/genericMessage");
 		pushCfg->get<ConfigValue>("external-push-method")->set("POST");
 		pushCfg->get<ConfigValue>("external-push-protocol")->set("http");
 	}

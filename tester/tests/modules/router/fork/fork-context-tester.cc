@@ -33,6 +33,7 @@
 #include "utils/client-core.hh"
 #include "utils/contact-inserter.hh"
 #include "utils/core-assert.hh"
+#include "utils/listening-socket.hh"
 #include "utils/server/proxy-server.hh"
 #include "utils/test-patterns/test.hh"
 #include "utils/test-suite.hh"
@@ -104,8 +105,10 @@ void notEnoughRtpPortAndForkCallContext() {
 	Server proxy{kConfig};
 	proxy.setConfigParameter({"module::Router/fork-late", "false"});
 	proxy.setConfigParameter({"module::MediaRelay/enabled", "true"});
-	// Only 2 ports are given but 4 are needed.
-	proxy.setConfigParameter({"module::MediaRelay/sdp-port-range", "1024-1026"});
+	// Only 2 ports are given but 4 are needed. A 3-port window on a picked free port keeps the outcome
+	// deterministic while avoiding collisions with other suites.
+	const auto rangeBase = pickFreePort();
+	proxy.setConfigParameter({"module::MediaRelay/sdp-port-range", to_string(rangeBase) + "-" + to_string(rangeBase + 2)});
 	proxy.start();
 
 	const auto& registrarDb = proxy.getRegistrarDb();

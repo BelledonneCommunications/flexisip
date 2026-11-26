@@ -403,7 +403,7 @@ void doubleForkContextStart() {
 	// Registering a secondary contact with higher priority than the real one (>1) means a first round of fork(s)
 	// will fire (and fail) for this (unroutable) contact, before a _second_ round of fork(s) manages to reach the
 	// destination. This should trigger two calls to ForkCallContext::start
-	auto paulClient = builder.setCustomContact("<sip:bear@127.0.0.1:666>;q=2.0").build(paul);
+	auto paulClient = builder.setCustomContact("<sip:bear@127.0.0.1:1234>;q=2.0").build(paul);
 	CoreAssert asserter{lux, paulClient, agent};
 
 	auto luxCall = lux.invite(paul);
