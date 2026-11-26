@@ -304,11 +304,15 @@ job-check-ccache-remote:
     LSAN_SUPPRESSIONS_FILE_PATH: "./sanitizer_ignore.txt"
     LOG_FILE_PATTERN: flexisip_unit_tests
     LOGS_DIR: ${CI_PROJECT_DIR}/logs
+  timeout: 15m
   script:
     - export LD_LIBRARY_PATH=/usr/local/lib
-    - export LSAN_OPTIONS="suppressions=$LSAN_SUPPRESSIONS_FILE_PATH"
+    # The sanitizer exit codes must be 255 so that the parallel test runner (bctoolbox) detects
+    # the crashed suites: a sub-process exiting with 255 marks the whole suite as failed.
+    - export LSAN_OPTIONS="exitcode=255:suppressions=$LSAN_SUPPRESSIONS_FILE_PATH"
+    - export ASAN_OPTIONS="exitcode=255"
     - TESTER_EXIT_CODE=0
-    - ./work/bin/flexisip_tester --disable-stdout --verbose --parallel --parallel-max 1 --default-test-timeout 5 --log-file $LOG_FILE_PATTERN || TESTER_EXIT_CODE=$?
+    - ./work/bin/flexisip_tester --disable-stdout --verbose --parallel --parallel-max 3 --default-test-timeout 5 --log-file $LOG_FILE_PATTERN || TESTER_EXIT_CODE=$?
     - echo $TESTER_EXIT_CODE
     - |
       if [ "$TESTER_EXIT_CODE" -ne 0 ]; then
@@ -317,6 +321,11 @@ job-check-ccache-remote:
         sudo chmod 777 ${LOGS_DIR};
         mv ${LOG_FILE_PATTERN}_* ${LOGS_DIR};
         echo "Successfully moved files";
+      fi
+    - |
+      if [ "$TESTER_EXIT_CODE" -eq 0 ]; then
+        echo "Checking that the JUnit report is well-formed, a crashed suite could have corrupted it";
+        python3 -c 'import xml.dom.minidom; xml.dom.minidom.parse("BCUnitAutomated-Results.xml")' || TESTER_EXIT_CODE=1;
       fi
     - exit $TESTER_EXIT_CODE
   artifacts:

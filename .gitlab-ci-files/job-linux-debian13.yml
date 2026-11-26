@@ -50,9 +50,12 @@ job-debian13-unit-test:
     - .debian13-image
   needs:
     - job-debian13-ninja-clang
+  variables:
+    # The parallel suite processes would all write default.profraw concurrently and corrupt it.
+    LLVM_PROFILE_FILE: default-%p.profraw
   after_script:
     - ls -lah #default.profraw should exist
-    - llvm-profdata merge -sparse default.profraw -o default.profdata
+    - llvm-profdata merge -sparse default-*.profraw -o default.profdata
   artifacts:
     when: always
     paths:
