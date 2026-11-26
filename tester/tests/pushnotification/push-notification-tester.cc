@@ -68,14 +68,15 @@ static void startApplePushTest(PushType pType,
                                Request::State expectedFinalState,
                                const std::optional<HttpsProxyCfg>& httpsProxyCfg = std::nullopt,
                                bool timeout = false) {
-	AppleClient::APN_PORT = "3000";
+	PnsMock mock;
+	BC_HARD_ASSERT_TRUE(mock.serve(responseCode, responseBody, reqBodyPattern, timeout));
+	AppleClient::APN_PORT = mock.getPort();
 	AppleClient appleClient{*root, "", bcTesterRes("cert/apple.test.dev.pem"), "127.0.0.1", nullptr, httpsProxyCfg};
 	appleClient.enableInsecureTestMode();
 
 	auto request = make_shared<AppleRequest>(pType, pushInfo);
 
-	pn_tester::startPushTest(root, appleClient, std::move(request), reqBodyPattern, responseCode, responseBody,
-	                         expectedFinalState, timeout);
+	pn_tester::startPushTest(root, appleClient, std::move(request), mock, expectedFinalState, timeout);
 }
 
 /**
@@ -91,8 +92,10 @@ static void startFirebaseV1PushTest(PushType pType,
                                     const std::optional<HttpsProxyCfg>& httpsProxyCfg = std::nullopt,
                                     bool timeout = false) {
 
+	PnsMock mock;
+	BC_HARD_ASSERT_TRUE(mock.serve(responseCode, responseBody, reqBodyPattern, timeout));
 	FirebaseV1Client::FIREBASE_ADDRESS = "127.0.0.1";
-	FirebaseV1Client::FIREBASE_PORT = "3000";
+	FirebaseV1Client::FIREBASE_PORT = mock.getPort();
 	FirebaseV1Client firebaseClient{*root,
 	                                make_shared<FirebaseV1AuthenticationManager>(
 	                                    root, pythonScriptPath,
@@ -103,8 +106,7 @@ static void startFirebaseV1PushTest(PushType pType,
 
 	auto request = make_shared<FirebaseV1Request>(pType, pushInfo, "sample-project");
 
-	pn_tester::startPushTest(root, firebaseClient, std::move(request), reqBodyPattern, responseCode, responseBody,
-	                         expectedFinalState, timeout);
+	pn_tester::startPushTest(root, firebaseClient, std::move(request), mock, expectedFinalState, timeout);
 }
 
 /**
@@ -123,12 +125,14 @@ static void genericPushTest() {
 	pushInfo->mText = "A body";
 	pushInfo->mCallId = "callID";
 
+	PnsMock mock;
+	BC_HARD_ASSERT_TRUE(mock.serve(200, "ok", pushInfo->mText, expectedResult == pn_tester::Timeout));
 	GenericHttp2Client genericHttp2Client{
-	    HttpUrl("https://127.0.0.1:3000/generic?type=$type&from-name=$from-name&from-uri=$from-uri&call-id=$call-id"),
+	    HttpUrl("https://127.0.0.1:" + mock.getPort() +
+	            "/generic?type=$type&from-name=$from-name&from-uri=$from-uri&call-id=$call-id"),
 	    Method::HttpPost, *root};
 
-	pn_tester::startGenericPushTest<expectedResult>(root, PushType::Background, pushInfo, pushInfo->mText, 200, "ok",
-	                                                genericHttp2Client);
+	pn_tester::startGenericPushTest<expectedResult>(root, PushType::Background, pushInfo, mock, genericHttp2Client);
 }
 
 static void firebaseV1PushTestOkBase(const std::optional<HttpsProxyCfg>& httpsProxyCfg) {
@@ -442,8 +446,10 @@ static void applePushTestConnectErrorAndReconnect() {
 	"customPayload": \{customData="CustomValue"\}
 \})json"};
 
-	// We first send a request with mock off, leading to TLS connection error.
-	AppleClient::APN_PORT = "3000";
+	// We first send a request with mock off, leading to TLS connection error. The port is reserved (bound without
+	// listening) so that the connection is deterministically refused while no other service can take the port.
+	ReservedPort reservedPort{};
+	AppleClient::APN_PORT = to_string(reservedPort.port());
 	AppleClient appleClient{*root, "", bcTesterRes("cert/apple.test.dev.pem"), "127.0.0.1"};
 	appleClient.enableInsecureTestMode();
 
@@ -458,15 +464,23 @@ static void applePushTestConnectErrorAndReconnect() {
 
 	BC_ASSERT_TRUE(request->getState() == Request::State::Failed);
 
-	// And then using the same AppleClient (so the same Http2Client) we send a second request with mock on this time and
-	// check everything goes fine.
-	pn_tester::startPushTest(root, appleClient, std::move(request), reqBodyPattern, 200, "Ok",
-	                         Request::State::Successful, false);
+	// And then using the same AppleClient (so the same Http2Client) we send a second request with mock on this
+	// time and check everything goes fine. The mock must listen on the port the client has been built with.
+	reservedPort.release();
+	PnsMock mock;
+	BC_HARD_ASSERT_TRUE(mock.serve(200, "Ok", reqBodyPattern, false, to_string(reservedPort.port())));
+	pn_tester::startPushTest(root, appleClient, std::move(request), mock, Request::State::Successful, false);
 }
 
 static void tlsTimeoutTest() {
 	FirebaseV1Client::FIREBASE_ADDRESS = "127.0.0.1";
-	FirebaseV1Client::FIREBASE_PORT = "3001"; // To prevent an 'already in use' from previous test.
+	std::promise<std::uint16_t> portBarrier{};
+	auto portFuture = portBarrier.get_future();
+	std::promise<void> barrier{};
+	// Start listening on a random port with no response to simulate tls timeout
+	auto listeningSocket =
+	    async(launch::async, [&portBarrier, &barrier]() { ListeningSocket::listenUntil(std::move(portBarrier), barrier); });
+	FirebaseV1Client::FIREBASE_PORT = to_string(portFuture.get());
 	FirebaseV1Client firebaseClient{
 	    *root, make_shared<FirebaseV1AuthenticationManager>(
 	               root, FLEXISIP_TESTER_DATA_SRCDIR "/scripts/firebase_v1_get_access_token_success.py",
@@ -484,10 +498,6 @@ static void tlsTimeoutTest() {
 	auto request2 = make_shared<FirebaseV1Request>(pType, pushInfo, "sample-project");
 	auto request3 = make_shared<FirebaseV1Request>(pType, pushInfo, "sample-project");
 	auto request4 = make_shared<FirebaseV1Request>(pType, pushInfo, "sample-project");
-
-	std::promise<void> barrier{};
-	// Start listening on port 3001 with no response to simulate tls timeout
-	auto isReqPatternMatched = async(launch::async, [&barrier]() { ListeningSocket::listenUntil(barrier, 3001); });
 
 	// Send the push notifications and wait until the request state is "Successful" or "Failed"
 	firebaseClient.sendPush(request);
@@ -512,8 +522,6 @@ static void tlsTimeoutTest() {
 }
 
 namespace {
-
-constexpr auto suitePort = "57005";
 
 class Contact {
 	ostringstream mStream;
@@ -544,11 +552,14 @@ class TestNotifyExpiringContact : public RegistrarDbTest<DbImplementation::Inter
 public:
 	TestNotifyExpiringContact() {
 		FirebaseV1Client::FIREBASE_ADDRESS = "127.0.0.1";
-		FirebaseV1Client::FIREBASE_PORT = suitePort;
 	}
 
 protected:
 	void testExec() noexcept override {
+		PnsMock pnServer;
+		BC_HARD_ASSERT_TRUE(pnServer.serveAsync());
+		FirebaseV1Client::FIREBASE_PORT = pnServer.getPort();
+
 		auto passed = true;
 		auto& regDb = mAgent->getRegistrarDb();
 		auto service = std::make_shared<pushnotification::Service>(mRoot, 0xdead);
@@ -599,7 +610,6 @@ protected:
 		    .insert();
 		auto expectedUris = unordered_set<string>{"expected1", "expected2", "expected3"};
 
-		pn::PnsMock pnServer;
 		pnServer.onPushRequest(
 		    [&sofiaLoop = *mRoot, &expectedUris, &passed](const server::Request& req, const server::Response& res) {
 			    res.writeHead(200);
@@ -623,7 +633,6 @@ protected:
 				    }
 			    });
 		    });
-		pnServer.serveAsync(suitePort);
 
 		sofiasip::Timer timeout(mRoot, interval * 2 - 100ms); // Right before the notifier would run again
 		timeout.set([&sofiaLoop = *mRoot, &inserter, &expectedUris, &passed] {
@@ -676,7 +685,7 @@ void test_http2client__requests_that_can_not_be_sent_are_queued_and_sent_later()
 		}
 	};
 
-	pn::PnsMock pnServer{};
+	PnsMock pnServer{};
 	std::mutex serverProcessing{};
 	pnServer.onPushRequest([&receivedCount, &serverProcessing]([[maybe_unused]] const auto& req, const auto& res) {
 		receivedCount++;
@@ -685,16 +694,17 @@ void test_http2client__requests_that_can_not_be_sent_are_queued_and_sent_later()
 		res.writeHead(200);
 		res.send("ok");
 	});
-	pnServer.serveAsync(suitePort);
+	BC_HARD_ASSERT_TRUE(pnServer.serveAsync());
+	const auto serverPort = pnServer.getPort();
 
 	// Send a first request to establish the connection
-	auto client = Http2Client::make(root, "127.0.0.1", suitePort);
-	auto request = [] {
+	auto client = Http2Client::make(root, "127.0.0.1", serverPort);
+	auto request = [&serverPort] {
 		HttpHeaders headers{};
 		headers.add(":method", "POST");
 		headers.add(":scheme", "https");
 		headers.add(":path", "/fcm/send");
-		headers.add(":authority", string("127.0.0.1:") + suitePort);
+		headers.add(":authority", string("127.0.0.1:") + serverPort);
 		return make_shared<Http2Client::HttpRequest>(headers, std::vector<char>(0x100, '!'));
 	}();
 	client->send(

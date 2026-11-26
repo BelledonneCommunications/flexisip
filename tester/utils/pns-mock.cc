@@ -18,7 +18,6 @@
 
 #include "pns-mock.hh"
 
-#include <chrono>
 #include <regex>
 #include <thread>
 
@@ -37,33 +36,24 @@ PnsMock::PnsMock() : mCtx(ssl::context::tls) {
 	mCtx.use_certificate_chain_file(bcTesterRes("cert/self.signed.cert.test.pem"));
 }
 
-bool PnsMock::exposeMock(
-    int code, const string& body, const string& reqBodyPattern, std::promise<bool>&& barrier, bool timeout) {
-	bool assert = false;
-	try {
-		onPushRequest(handleRequest(code, body, reqBodyPattern, assert, timeout));
-
-		bool success = serveAsync("3000");
-		barrier.set_value(success);
-		if (success) {
-			mServer.join();
-		}
-		return assert;
-	} catch (boost::system::system_error& e) {
-		SLOGD << e.what();
-		return assert;
-	}
+bool PnsMock::serve(int code,
+                    const string& body,
+                    const string& reqBodyPattern,
+                    bool timeout,
+                    const string& port) {
+	onPushRequest(handleRequest(code, body, reqBodyPattern, timeout));
+	return serveAsync(port);
 }
 
 server::RequestCb
-PnsMock::handleRequest(int code, const string& body, const string& reqBodyPattern, bool& assert, bool timeout) {
-	return [code, body, reqBodyPattern, &assert, timeout](const server::Request& req, const server::Response& res) {
-		req.onData([reqBodyPattern, &assert](const uint8_t* data, std::size_t len) {
+PnsMock::handleRequest(int code, const string& body, const string& reqBodyPattern, bool timeout) {
+	return [this, code, body, reqBodyPattern, timeout](const server::Request& req, const server::Response& res) {
+		req.onData([this, reqBodyPattern](const uint8_t* data, std::size_t len) {
 			if (len > 0) {
 				string body{reinterpret_cast<const char*>(data), len};
 				regex bodyRegex(reqBodyPattern, regex::ECMAScript);
-				assert = regex_search(body, bodyRegex);
-				if (!assert) SLOGE << "Body is different, actual body : \n" << body;
+				mPatternMatched = regex_search(body, bodyRegex);
+				if (!mPatternMatched) SLOGE << "Body is different, actual body : \n" << body;
 			}
 		});
 		res.writeHead(code);
@@ -92,8 +82,14 @@ bool PnsMock::serveAsync(const std::string& port) {
 	return true;
 }
 
-void PnsMock::forceCloseServer() {
+std::string PnsMock::getPort() const {
+	const auto ports = mServer.getPorts();
+	return ports.empty() ? "" : to_string(ports.front());
+}
+
+void PnsMock::stop() {
 	mServer.stop();
+	mServer.join();
 }
 
 } // namespace flexisip::pushnotification

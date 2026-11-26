@@ -18,15 +18,60 @@
 
 #pragma once
 
+#include <cstdint>
 #include <future>
 
 namespace flexisip {
 
 /**
- * Open a listening socket, only used to test timeout on TLS connection.
+ * Open a raw listening socket that never answers, only used to test timeout on TLS connection.
  */
 class ListeningSocket {
 public:
-	static void listenUntil(std::promise<void>& barrier, int port = 3000);
+	/**
+	 * Listen on a kernel-chosen ephemeral port of the loopback interface, publish that port through 'portBarrier'
+	 * as soon as it is bound, then block until 'barrier' is set.
+	 * The socket is deliberately not answering anything so that connections to it time out.
+	 */
+	static void listenUntil(std::promise<std::uint16_t>&& portBarrier, std::promise<void>& barrier);
 };
+
+/**
+ * Hold a TCP port by binding it without listening, so that any connection attempt to it is deterministically
+ * refused. Useful to test connection failures without relying on a fixed port.
+ */
+class ReservedPort {
+public:
+	/** Bind 127.0.0.1 on a kernel-chosen ephemeral port. */
+	ReservedPort();
+
+	/** Close the socket, making the port available again. */
+	~ReservedPort();
+
+	ReservedPort(const ReservedPort&) = delete;
+	ReservedPort& operator=(const ReservedPort&) = delete;
+
+	std::uint16_t port() const noexcept {
+		return mPort;
+	}
+
+	/** Close the socket early, before the destructor runs. */
+	void release();
+
+	/**
+	 * Make the bound socket listen for incoming connections, without ever accepting or answering them, so that
+	 * clients connected to it time out.
+	 */
+	void listen() const;
+
+private:
+	int mSocket{-1};
+	std::uint16_t mPort{0};
+};
+
+/**
+ * Pick a free TCP port on 127.0.0.1 by binding it and closing the socket.
+ * The port can be stolen by another process before it is actually bound again by the caller.
+ */
+std::uint16_t pickFreePort();
 } // namespace flexisip

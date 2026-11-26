@@ -97,6 +97,7 @@ add_executable(flexisip_tester
 	spaces-store/spaces/fam-spaces-data-tester.cc
 	spaces-store/spaces/file-spaces-data-tester.cc
 	spaces-store/spaces/shared-tests.cc spaces-store/spaces/shared-tests.hh
+	tester-utils/listening-socket-tester.cc
 	transaction/outgoing-transaction-tester.cc
 	transports-tester.cc
 	transaction/transaction-tester.cc

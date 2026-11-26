@@ -17,41 +17,76 @@
  */
 #include "listening-socket.hh"
 
-#include <cstdlib>
-
 #include <arpa/inet.h>
-#include <stdio.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include "flexisip/flexisip-exception.hh"
+#include "utils/sys-err.hh"
+
 using namespace flexisip;
 
-void ListeningSocket::listenUntil(std::promise<void>& barrier, int port) {
-	int sock;
-	struct sockaddr_in addr;
+std::uint16_t flexisip::pickFreePort() {
+	ReservedPort reservedPort{};
+	return reservedPort.port();
+}
+
+void ListeningSocket::listenUntil(std::promise<std::uint16_t>&& portBarrier, std::promise<void>& barrier) {
+	try {
+		ReservedPort reservedPort{};
+		reservedPort.listen();
+		portBarrier.set_value(reservedPort.port());
+
+		barrier.get_future().wait();
+
+		// The socket is closed by the ReservedPort destructor.
+	} catch (...) {
+		// Report the failure to the thread waiting on the port barrier, so that the test fails with the
+		// original error instead of an obscure broken-promise future error, then let the worker thread stop.
+		portBarrier.set_exception(std::current_exception());
+		throw;
+	}
+}
+
+ReservedPort::ReservedPort() {
+	struct sockaddr_in addr{};
 
 	addr.sin_family = AF_INET;
-	addr.sin_port = htons(port);
-	addr.sin_addr.s_addr = htonl(INADDR_ANY);
+	addr.sin_port = 0; // Let the kernel choose an ephemeral port.
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 
-	sock = socket(AF_INET, SOCK_STREAM, 0);
-	if (sock < 0) {
-		perror("Unable to create socket");
-		exit(EXIT_FAILURE);
+	mSocket = socket(AF_INET, SOCK_STREAM, 0);
+	if (mSocket < 0) {
+		throw FlexisipException{"Unable to create socket: " + SysErr{}.message()};
 	}
 
-	if (bind(sock, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
-		perror("Unable to bind");
-		exit(EXIT_FAILURE);
+	if (bind(mSocket, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr)) < 0) {
+		release();
+		throw FlexisipException{"Unable to bind: " + SysErr{}.message()};
 	}
 
-	if (listen(sock, 1) < 0) {
-		perror("Unable to listen");
-		exit(EXIT_FAILURE);
+	struct sockaddr_in boundAddress{};
+	socklen_t boundAddressLen = sizeof(boundAddress);
+	if (getsockname(mSocket, reinterpret_cast<struct sockaddr*>(&boundAddress), &boundAddressLen) < 0) {
+		release();
+		throw FlexisipException{"Unable to read the bound port: " + SysErr{}.message()};
 	}
+	mPort = ntohs(boundAddress.sin_port);
+}
 
-	std::future<void> barrier_future = barrier.get_future();
-	barrier_future.wait();
+ReservedPort::~ReservedPort() {
+	release();
+}
 
-	close(sock);
+void ReservedPort::release() {
+	if (mSocket >= 0) {
+		close(mSocket);
+		mSocket = -1;
+	}
+}
+
+void ReservedPort::listen() const {
+	if (::listen(mSocket, 1) < 0) {
+		throw FlexisipException{"Unable to listen: " + SysErr{}.message()};
+	}
 }

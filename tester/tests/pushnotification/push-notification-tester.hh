@@ -1,6 +1,6 @@
 /*
     Flexisip, a flexible SIP proxy server with media capabilities.
-    Copyright (C) 2010-2025 Belledonne Communications SARL, All rights reserved.
+    Copyright (C) 2010-2026 Belledonne Communications SARL, All rights reserved.
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU Affero General Public License as
@@ -19,6 +19,8 @@
 #pragma once
 
 #include <chrono>
+#include <memory>
+#include <string>
 
 #include "pushnotification/client.hh"
 #include "pushnotification/generic/generic-http2-client.hh"
@@ -34,32 +36,15 @@ enum ExpectedResult {
 };
 
 /**
- * Common method to run a push test
+ * Common method to run a push test against an already-started mock.
+ * Send the push notification and wait until the request state is "Successful" or "Failed".
  */
-static void startPushTest(std::shared_ptr<sofiasip::SuRoot> root,
+static void startPushTest(const std::shared_ptr<sofiasip::SuRoot>& root,
                           Client& client,
                           const std::shared_ptr<Request>& request,
-                          const std::string& reqBodyPattern,
-                          int responseCode,
-                          const std::string& responseBody,
+                          PnsMock& mock,
                           Request::State expectedFinalState,
                           bool timeout) {
-	std::promise<bool> barrier{};
-	std::future<bool> barrier_future = barrier.get_future();
-	PnsMock pnsMock;
-
-	// Start of the push notification mock server
-	auto isReqPatternMatched =
-	    std::async(std::launch::async, [&pnsMock, responseCode, &responseBody, &reqBodyPattern, &barrier, timeout]() {
-		    return pnsMock.exposeMock(responseCode, responseBody, reqBodyPattern, std::move(barrier), timeout);
-	    });
-
-	// Wait for the server to start
-	barrier_future.wait();
-	if (!barrier_future.get()) {
-		BC_FAIL("Http2 mock server didn't start correctly");
-	}
-
 	if (timeout) client.setRequestTimeout(2s);
 	// Send the push notification and wait until the request state is "Successful" or "Failed"
 	client.sendPush(request);
@@ -76,14 +61,14 @@ static void startPushTest(std::shared_ptr<sofiasip::SuRoot> root,
 	su_root_run(root->getCPtr());
 
 	// NgHttp2 server normally don't stop until all connections are closed
-	pnsMock.forceCloseServer();
+	mock.stop();
 
 	// Client (Firebase or Apple) onResponse/onError is called and response status is well managed
 	BC_ASSERT_TRUE(request->getState() == expectedFinalState);
 
 	// Mock server received a body matching reqBodyPattern, checked only if it's not a timeout case
 	if (!timeout) {
-		BC_ASSERT_TRUE(isReqPatternMatched.get() == true);
+		BC_ASSERT_TRUE(mock.patternMatched() == true);
 	}
 }
 
@@ -94,21 +79,15 @@ template <const ExpectedResult expectedResult>
 void startGenericPushTest(const std::shared_ptr<sofiasip::SuRoot>& root,
                           PushType pType,
                           const std::shared_ptr<PushInfo>& pushInfo,
-                          const std::string& reqBodyPattern,
-                          int responseCode,
-                          const std::string& responseBody,
+                          PnsMock& mock,
                           GenericHttp2Client& genericHttp2Client) {
 	genericHttp2Client.enableInsecureTestMode();
 
 	auto request = genericHttp2Client.makeRequest(pType, pushInfo);
 
-	if (expectedResult == Success) {
-		startPushTest(root, genericHttp2Client, request, reqBodyPattern, responseCode, responseBody,
-		              Request::State::Successful, false);
-	} else {
-		startPushTest(root, genericHttp2Client, request, reqBodyPattern, responseCode, responseBody,
-		              Request::State::Failed, true);
-	}
+	constexpr auto timeout = expectedResult == Timeout;
+	startPushTest(root, genericHttp2Client, request, mock,
+	              timeout ? Request::State::Failed : Request::State::Successful, timeout);
 }
 
 } // namespace flexisip::pushnotification::pn_tester
