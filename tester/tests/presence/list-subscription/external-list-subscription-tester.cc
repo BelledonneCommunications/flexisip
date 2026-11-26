@@ -22,6 +22,7 @@
 
 #include "presence/subscription/external-list-subscription.hh"
 
+#include "utils/belle-sip-utils.hh"
 #include "utils/belle-sip/agent.hh"
 #include "utils/core-assert.hh"
 #include "utils/string-formatter.hh"
@@ -36,15 +37,6 @@ using namespace chrono;
 
 namespace flexisip::tester {
 namespace {
-
-struct BelleSipStringDeleter {
-	constexpr BelleSipStringDeleter() noexcept = default;
-	void operator()(char* ptr) const noexcept {
-		belle_sip_free(ptr);
-	}
-};
-
-using BelleSipString = unique_ptr<char, BelleSipStringDeleter>;
 
 /*
  * Test that new listeners are appended to the back of the list when the SQL request successfully returns a list of
@@ -99,7 +91,7 @@ void getUsersListAppendsListenersToTheBack() {
 		    FAIL_IF(listeners.size() != 2);
 		    for (const auto& listener : listeners) {
 			    const auto displayName = listener->getName();
-			    const auto sipId = BelleSipString{belle_sip_uri_to_string(listener->getPresentityUri())};
+			    const auto sipId = bellesip::BelleSipString{belle_sip_uri_to_string(listener->getPresentityUri())};
 			    FAIL_IF(displayName != expectedDisplayName);
 			    FAIL_IF(sipId.get() != expectedSipIdentity);
 		    }

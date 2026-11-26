@@ -406,11 +406,17 @@ void PresenceServer::_init() {
 		auto* uri = belle_sip_uri_parse(transport.c_str());
 		if (uri) {
 			auto* lp = belle_sip_stack_create_listening_point(
-			    mStack, belle_sip_uri_get_host(uri), belle_sip_uri_get_listening_port(uri),
+			    mStack, belle_sip_uri_get_host(uri),
+			    belle_sip_uri_get_port(uri) == 0 ? BELLE_SIP_LISTENING_POINT_RANDOM_PORT
+			                                     : belle_sip_uri_get_listening_port(uri),
 			    belle_sip_uri_get_transport_param(uri) ? belle_sip_uri_get_transport_param(uri) : "udp");
 			belle_sip_object_unref(uri);
 			if (belle_sip_provider_add_listening_point(mProvider, lp))
 				throw FlexisipException{"cannot add lp for [" + transport + "]"};
+
+			const auto uriAsString =
+			    bellesip::BelleSipString{belle_sip_uri_to_string(belle_sip_listening_point_get_uri(lp))};
+			mServerUri = SipUri{uriAsString.get()};
 		}
 	}
 }

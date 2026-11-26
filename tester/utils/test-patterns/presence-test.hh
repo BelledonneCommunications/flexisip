@@ -18,16 +18,14 @@
 
 #pragma once
 
+#include <fstream>
 #include <memory>
 
-#include "agent.hh"
-#include "bc-utils.hh"
 #include "flexisip/configmanager.hh"
-#include "presence/observers/presence-auth-db-listener.hh"
-#include "presence/observers/presence-longterm.hh"
+
 #include "presence/presence-server.hh"
 #include "registrardb-test.hh"
-#include "test-patterns/registrardb-test.hh"
+#include "utils/tmp-dir.hh"
 
 namespace flexisip::tester {
 
@@ -42,18 +40,31 @@ public:
 		mPresence->_run();
 	};
 
+	const SipUri& getPresenceUri() const {
+		if (!mPresence) throw std::runtime_error{"unable to provide presence server uri: server not instantiated yet"};
+		return mPresence->getServerUri();
+	}
+
 protected:
 	void onAgentConfiguration(ConfigManager& cfg) override {
 		RegistrarDbTest::onAgentConfiguration(cfg);
+
+		const auto authDbPath = mTmpDir.path() / "auth.db";
+		std::ofstream{authDbPath} << R"(version:1
+
+test@127.0.0.1 clrtxt:Lcq5DzJQpUoqPkf4 ;
+subscriber@127.0.0.1 clrtxt:YKNKdW6rS9sET6G7 ;
+
+)";
 
 		auto* authConf = cfg.getRoot()->get<GenericStruct>("module::Authentication");
 		authConf->get<ConfigBoolean>("enabled")->set("true");
 		authConf->get<ConfigStringList>("auth-domains")->set("127.0.0.1");
 		authConf->get<ConfigString>("db-implementation")->set("file");
-		authConf->get<ConfigString>("file-path")->set(bcTesterRes("config/flexisip_presence.auth"));
+		authConf->get<ConfigString>("file-path")->set(authDbPath);
 
 		auto* presenceConf = cfg.getRoot()->get<GenericStruct>("presence-server");
-		presenceConf->get<ConfigStringList>("transports")->set("sip:127.0.0.1:5065;transport=tcp");
+		presenceConf->get<ConfigStringList>("transports")->set("sip:127.0.0.1:0;transport=tcp");
 		presenceConf->get<ConfigBoolean>("long-term-enabled")->set("true");
 	}
 
@@ -64,6 +75,7 @@ protected:
 	}
 
 	// Protected attributes
+	TmpDir mTmpDir{"publish-presence"};
 	std::shared_ptr<PresenceServer> mPresence{nullptr};
 };
 

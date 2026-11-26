@@ -30,6 +30,7 @@
 #include "flexisip/configmanager.hh"
 #include "registrar/registrar-db.hh"
 #include "service-server/service-server.hh"
+#include "utils/belle-sip-utils.hh"
 #include "utils/thread/thread-pool.hh"
 
 namespace flexisip {
@@ -48,10 +49,7 @@ struct PresenceStats {
 	std::shared_ptr<StatPair> countExternalListSub;
 };
 
-enum class CompatibilityMode {
-	LEGACY,
-	RFC
-};
+enum class CompatibilityMode { LEGACY, RFC };
 
 class PresenceServer : public ServiceServer {
 public:
@@ -67,6 +65,10 @@ public:
 	}
 
 	static unsigned int sLastActivityRetentionMs;
+
+	const SipUri& getServerUri() const {
+		return mServerUri;
+	}
 
 private:
 	static constexpr std::string_view mLogPrefix{"PresenceServer"};
@@ -113,6 +115,7 @@ private:
 	size_t mMaxPresenceInfoNotifiedAtATime;
 	std::unique_ptr<PresentityManagerInterface> mPresentityManager;
 	PresenceStats mPresenceStats;
+	SipUri mServerUri{};
 
 	static constexpr const char* sSubscriptionDataTag = "subscription";
 };

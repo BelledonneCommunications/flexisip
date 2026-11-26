@@ -73,7 +73,7 @@ protected:
 	virtual string getPublishHeaders(size_t contentLength) = 0;
 	virtual string getPublishBody() = 0;
 	virtual void assertAfterPublish() = 0;
-	virtual string getSubscribeBody(const string& aor, const string& port);
+	virtual string getSubscribeBody(const string& aor);
 	virtual void assertAfterPublishExpire() {};
 	virtual bool waitForExpire() {
 		return false;
@@ -95,9 +95,11 @@ protected:
 	unique_ptr<belle_sip::Agent> belleSipPublisher;
 	string mEtag{};
 	bool mLegacySupported = true;
+	string mPublisherPort{};
+	string mSubscriberPort{};
 
 private:
-	static string getSubscribeHeaders(const string& aor, const string& port, size_t contentLength);
+	string getSubscribeHeaders(const string& aor, const string& port, size_t contentLength);
 	void crossSubscribe(const string& aorPublisher, const string& aorSubscriber);
 	void insertRegistrarContact(const string& aor, const string& port);
 	void clearCounters();
@@ -107,13 +109,13 @@ class BasicPublish : public PublishTest {
 protected:
 	string getPublishHeaders(size_t contentLength) override {
 		stringstream request{};
-		request << "PUBLISH sip:test@127.0.0.1:8888 SIP/2.0\r\n"
+		request << "PUBLISH sip:test@127.0.0.1 SIP/2.0\r\n"
 		        << "Via: SIP/2.0/TCP 127.0.0.1:5065;alias;branch=z9hG4bK.t5WuIfh8s;rport\r\n"
-		        << "From: <sip:test@127.0.0.1:8888>;tag=8yWIE9wnu\r\n"
-		        << "To: sip:sip:test@127.0.0.1:8888\r\n"
+		        << "From: <sip:test@127.0.0.1>;tag=8yWIE9wnu\r\n"
+		        << "To: sip:test@127.0.0.1\r\n"
 		        << "CSeq: 60 PUBLISH\r\n"
 		        << "Call-ID: wwIxEBATmW\r\n"
-		        << "Route: <sip:127.0.0.1:5065;transport=tcp;lr>\r\n"
+		        << "Route: <" << getPresenceUri() << ";lr>\r\n"
 		        << "Supported: replaces, outbound, gruu, record-aware\r\n"
 		        << "Event: presence\r\n"
 		        << "Expires: 2\r\n"
@@ -124,13 +126,13 @@ protected:
 
 	string getPublishBody() override {
 		return R"xml(<?xml version="1.0" encoding="UTF-8"?>
-<presence xmlns:dm="urn:ietf:params:xml:ns:pidf:data-model" xmlns:rpid="urn:ietf:params:xml:ns:pidf:rpid" xmlns:pidfonline="http://www.linphone.org/xsds/pidfonline.xsd" entity="sip:test@127.0.0.1:8888" xmlns="urn:ietf:params:xml:ns:pidf">
+<presence xmlns:dm="urn:ietf:params:xml:ns:pidf:data-model" xmlns:rpid="urn:ietf:params:xml:ns:pidf:rpid" xmlns:pidfonline="http://www.linphone.org/xsds/pidfonline.xsd" entity="sip:test@127.0.0.1" xmlns="urn:ietf:params:xml:ns:pidf">
  <tuple id="mg0g2-">
   <status>
    <basic>open</basic>
    <pidfonline:online/>
   </status>
-  <contact priority="0.42">sip:test@127.0.0.1:8888</contact>
+  <contact priority="0.42">sip:test@127.0.0.1:)xml" + mPublisherPort + R"xml(</contact>
   <timestamp>2023-04-07T07:34:48Z</timestamp>
  </tuple>
 </presence>)xml";
@@ -139,7 +141,7 @@ protected:
 	void assertAfterPublish() override {
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"mg0g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.42\">sip:test@127.0.0.1:8888</contact>") !=
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.42\">sip:test@127.0.0.1:" + mPublisherPort + "</contact>") !=
 		               std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T07:34:48Z</timestamp>") != std::string::npos);
 
@@ -161,13 +163,13 @@ protected:
 
 class BasicPublishUserPhone : public BasicPublish {
 protected:
-	string getSubscribeBody(const string& aor, const string& port) override {
+	string getSubscribeBody(const string& aor) override {
 		// clang-format off
 		return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n"
 		       "<resource-lists xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\r\n"
 		       "xmlns=\"urn:ietf:params:xml:ns:resource-lists\">\r\n"
 		       " <list version=\"2\" fullState=\"true\">\r\n"
-		       "  <entry uri=\"" + aor + ":" + port + ";user=phone\"/>\r\n"
+		       "  <entry uri=\"" + aor + ";user=phone\"/>\r\n"
 		       " </list>\r\n"
 		       "</resource-lists>\r\n";
 		// clang-format on
@@ -176,7 +178,7 @@ protected:
 	void assertAfterPublish() override {
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"mg0g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.42\">sip:test@127.0.0.1:8888</contact>") !=
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.42\">sip:test@127.0.0.1:" + mPublisherPort + "</contact>") !=
 		               std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T07:34:48Z</timestamp>") != std::string::npos);
 
@@ -217,13 +219,13 @@ class AwayPublish : public PublishTest {
 protected:
 	string getPublishHeaders(size_t contentLength) override {
 		stringstream request{};
-		request << "PUBLISH sip:test@127.0.0.1:8888 SIP/2.0\r\n"
+		request << "PUBLISH sip:test@127.0.0.1 SIP/2.0\r\n"
 		        << "Via: SIP/2.0/TCP 127.0.0.1:5065;alias;branch=z9hG4bK.t5WuIfh8s;rport\r\n"
-		        << "From: <sip:test@127.0.0.1:8888>;tag=8yWIE9wnu\r\n"
-		        << "To: sip:sip:test@127.0.0.1:8888\r\n"
+		        << "From: <sip:test@127.0.0.1>;tag=8yWIE9wnu\r\n"
+		        << "To: sip:test@127.0.0.1\r\n"
 		        << "CSeq: 60 PUBLISH\r\n"
 		        << "Call-ID: wwIxEBATmW\r\n"
-		        << "Route: <sip:127.0.0.1:5065;transport=tcp;lr>\r\n"
+		        << "Route: <" << getPresenceUri() << ";lr>\r\n"
 		        << "Supported: replaces, outbound, gruu, record-aware\r\n"
 		        << "Event: presence\r\n"
 		        << "Content-Type: application/pidf+xml\r\n"
@@ -234,13 +236,13 @@ protected:
 	string getPublishBody() override {
 		// person/timestamp is ignored by presence server. Bug ?
 		return R"xml(<?xml version="1.0" encoding="UTF-8"?>
-<presence xmlns:dm="urn:ietf:params:xml:ns:pidf:data-model" xmlns:rpid="urn:ietf:params:xml:ns:pidf:rpid" xmlns:pidfonline="http://www.linphone.org/xsds/pidfonline.xsd" entity="sip:test@127.0.0.1:8888" xmlns="urn:ietf:params:xml:ns:pidf">
+<presence xmlns:dm="urn:ietf:params:xml:ns:pidf:data-model" xmlns:rpid="urn:ietf:params:xml:ns:pidf:rpid" xmlns:pidfonline="http://www.linphone.org/xsds/pidfonline.xsd" entity="sip:test@127.0.0.1" xmlns="urn:ietf:params:xml:ns:pidf">
  <tuple id="mg0g2-">
   <status>
    <basic>open</basic>
    <pidfonline:online/>
   </status>
-  <contact priority="0.5">sip:test@127.0.0.1:8888</contact>
+  <contact priority="0.5">sip:test@127.0.0.1:)xml" + mPublisherPort + R"xml(</contact>
   <timestamp>2023-04-07T07:34:48Z</timestamp>
  </tuple>
  <dm:person id="axv3-v">
@@ -255,7 +257,7 @@ protected:
 	void assertAfterPublish() override {
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"mg0g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.5\">sip:test@127.0.0.1:8888</contact>") !=
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.5\">sip:test@127.0.0.1:" + mPublisherPort + "</contact>") !=
 		               std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T07:34:48Z</timestamp>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<p1:person") != std::string::npos);
@@ -272,13 +274,13 @@ class DoubleAwayDateAfterPublish : public AwayPublish {
 protected:
 	string getPublish2Headers(size_t contentLength) override {
 		stringstream request{};
-		request << "PUBLISH sip:test@127.0.0.1:8888 SIP/2.0\r\n"
+		request << "PUBLISH sip:test@127.0.0.1 SIP/2.0\r\n"
 		        << "Via: SIP/2.0/TCP 127.0.0.1:5065;alias;branch=z9hG4bK.t5WuIfh8s;rport\r\n"
-		        << "From: <sip:test@127.0.0.1:8888>;tag=8yWIE9wnu\r\n"
-		        << "To: sip:sip:test@127.0.0.1:8888\r\n"
+		        << "From: <sip:test@127.0.0.1>;tag=8yWIE9wnu\r\n"
+		        << "To: sip:test@127.0.0.1\r\n"
 		        << "CSeq: 60 PUBLISH\r\n"
 		        << "Call-ID: wwIxEBATmW\r\n"
-		        << "Route: <sip:127.0.0.1:5065;transport=tcp;lr>\r\n"
+		        << "Route: <" << getPresenceUri() << ";lr>\r\n"
 		        << "Supported: replaces, outbound, gruu, record-aware\r\n"
 		        << "Event: presence\r\n"
 		        << "Content-Type: application/pidf+xml\r\n"
@@ -289,13 +291,13 @@ protected:
 	string getPublish2Body() override {
 		// person/timestamp is ignored by presence server. Bug ?
 		return R"xml(<?xml version="1.0" encoding="UTF-8"?>
-<presence xmlns:dm="urn:ietf:params:xml:ns:pidf:data-model" xmlns:rpid="urn:ietf:params:xml:ns:pidf:rpid" xmlns:pidfonline="http://www.linphone.org/xsds/pidfonline.xsd" entity="sip:test@127.0.0.1:8888" xmlns="urn:ietf:params:xml:ns:pidf">
+<presence xmlns:dm="urn:ietf:params:xml:ns:pidf:data-model" xmlns:rpid="urn:ietf:params:xml:ns:pidf:rpid" xmlns:pidfonline="http://www.linphone.org/xsds/pidfonline.xsd" entity="sip:test@127.0.0.1" xmlns="urn:ietf:params:xml:ns:pidf">
  <tuple id="sx1g2-">
   <status>
    <basic>open</basic>
    <pidfonline:online/>
   </status>
-  <contact priority="0.8">sip:test@127.0.0.2:8888</contact>
+  <contact priority="0.8">sip:test@127.0.0.2:)xml" + mPublisherPort + R"xml(</contact>
   <timestamp>2023-04-07T08:34:48Z</timestamp>
  </tuple>
  <dm:person id="bns4-v">
@@ -310,12 +312,12 @@ protected:
 	void assertAfterPublish2() override {
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"mg0g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.5\">sip:test@127.0.0.1:8888</contact>") !=
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.5\">sip:test@127.0.0.1:" + mPublisherPort + "</contact>") !=
 		               std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T07:34:48Z</timestamp>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"sx1g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.8\">sip:test@127.0.0.2:8888</contact>") !=
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.8\">sip:test@127.0.0.2:" + mPublisherPort + "</contact>") !=
 		               std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T08:34:48Z</timestamp>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<p1:person") != std::string::npos);
@@ -333,13 +335,13 @@ class DoubleAwayDateBeforePublish : public AwayPublish {
 protected:
 	string getPublish2Headers(size_t contentLength) override {
 		stringstream request{};
-		request << "PUBLISH sip:test@127.0.0.1:8888 SIP/2.0\r\n"
+		request << "PUBLISH sip:test@127.0.0.1 SIP/2.0\r\n"
 		        << "Via: SIP/2.0/TCP 127.0.0.1:5065;alias;branch=z9hG4bK.t5WuIfh8s;rport\r\n"
-		        << "From: <sip:test@127.0.0.1:8888>;tag=8yWIE9wnu\r\n"
-		        << "To: sip:sip:test@127.0.0.1:8888\r\n"
+		        << "From: <sip:test@127.0.0.1>;tag=8yWIE9wnu\r\n"
+		        << "To: sip:test@127.0.0.1\r\n"
 		        << "CSeq: 60 PUBLISH\r\n"
 		        << "Call-ID: wwIxEBATmW\r\n"
-		        << "Route: <sip:127.0.0.1:5065;transport=tcp;lr>\r\n"
+		        << "Route: <" << getPresenceUri() << ";lr>\r\n"
 		        << "Supported: replaces, outbound, gruu, record-aware\r\n"
 		        << "Event: presence\r\n"
 		        << "Content-Type: application/pidf+xml\r\n"
@@ -350,13 +352,13 @@ protected:
 	string getPublish2Body() override {
 		// person/timestamp is ignored by presence server. Bug ?
 		return R"xml(<?xml version="1.0" encoding="UTF-8"?>
-<presence xmlns:dm="urn:ietf:params:xml:ns:pidf:data-model" xmlns:rpid="urn:ietf:params:xml:ns:pidf:rpid" xmlns:pidfonline="http://www.linphone.org/xsds/pidfonline.xsd" entity="sip:test@127.0.0.1:8888" xmlns="urn:ietf:params:xml:ns:pidf">
+<presence xmlns:dm="urn:ietf:params:xml:ns:pidf:data-model" xmlns:rpid="urn:ietf:params:xml:ns:pidf:rpid" xmlns:pidfonline="http://www.linphone.org/xsds/pidfonline.xsd" entity="sip:test@127.0.0.1" xmlns="urn:ietf:params:xml:ns:pidf">
  <tuple id="sx1g2-">
   <status>
    <basic>open</basic>
    <pidfonline:online/>
   </status>
-  <contact priority="0.8">sip:test@127.0.0.2:8888</contact>
+  <contact priority="0.8">sip:test@127.0.0.2:)xml" + mPublisherPort + R"xml(</contact>
   <timestamp>2023-04-07T08:34:48Z</timestamp>
  </tuple>
  <dm:person id="bns4-v">
@@ -371,12 +373,12 @@ protected:
 	void assertAfterPublish2() override {
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"mg0g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.5\">sip:test@127.0.0.1:8888</contact>") !=
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.5\">sip:test@127.0.0.1:" + mPublisherPort + "</contact>") !=
 		               std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T07:34:48Z</timestamp>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"sx1g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.8\">sip:test@127.0.0.2:8888</contact>") !=
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.8\">sip:test@127.0.0.2:" + mPublisherPort + "</contact>") !=
 		               std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T08:34:48Z</timestamp>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<p1:person") != std::string::npos);
@@ -406,13 +408,13 @@ protected:
 	string getPublish2Headers(size_t contentLength) override {
 		BC_HARD_ASSERT_CPP_NOT_EQUAL(mEtag.empty(), true);
 		stringstream request{};
-		request << "PUBLISH sip:test@127.0.0.1:8888 SIP/2.0\r\n"
+		request << "PUBLISH sip:test@127.0.0.1 SIP/2.0\r\n"
 		        << "Via: SIP/2.0/TCP 127.0.0.1:5065;alias;branch=z9hG4bK.t5WuIfh8s;rport\r\n"
-		        << "From: <sip:test@127.0.0.1:8888>;tag=8yWIE9wnu\r\n"
-		        << "To: sip:sip:test@127.0.0.1:8888\r\n"
+		        << "From: <sip:test@127.0.0.1>;tag=8yWIE9wnu\r\n"
+		        << "To: sip:test@127.0.0.1\r\n"
 		        << "CSeq: 60 PUBLISH\r\n"
 		        << "Call-ID: wwIxEBATmW\r\n"
-		        << "Route: <sip:127.0.0.1:5065;transport=tcp;lr>\r\n"
+		        << "Route: <" << getPresenceUri() << ";lr>\r\n"
 		        << "Supported: replaces, outbound, gruu, record-aware\r\n"
 		        << "Event: presence\r\n"
 		        << "SIP-If-Match: " << mEtag << "\r\n"
@@ -424,13 +426,13 @@ protected:
 	string getPublish2Body() override {
 		// person/timestamp is ignored by presence server. Bug ?
 		return R"xml(<?xml version="1.0" encoding="UTF-8"?>
-<presence xmlns:dm="urn:ietf:params:xml:ns:pidf:data-model" xmlns:rpid="urn:ietf:params:xml:ns:pidf:rpid" xmlns:pidfonline="http://www.linphone.org/xsds/pidfonline.xsd" entity="sip:test@127.0.0.1:8888" xmlns="urn:ietf:params:xml:ns:pidf">
+<presence xmlns:dm="urn:ietf:params:xml:ns:pidf:data-model" xmlns:rpid="urn:ietf:params:xml:ns:pidf:rpid" xmlns:pidfonline="http://www.linphone.org/xsds/pidfonline.xsd" entity="sip:test@127.0.0.1" xmlns="urn:ietf:params:xml:ns:pidf">
  <tuple id="sx1g2-">
   <status>
    <basic>open</basic>
    <pidfonline:online/>
   </status>
-  <contact priority="0.8">sip:test@127.0.0.2:8888</contact>
+  <contact priority="0.8">sip:test@127.0.0.2:)xml" + mPublisherPort + R"xml(</contact>
   <timestamp>2023-04-07T08:34:48Z</timestamp>
  </tuple>
  <dm:person id="bns4-v">
@@ -445,7 +447,7 @@ protected:
 	void assertAfterPublish2() override {
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"sx1g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.8\">sip:test@127.0.0.2:8888</contact>") !=
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.8\">sip:test@127.0.0.2:" + mPublisherPort + "</contact>") !=
 		               std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T08:34:48Z</timestamp>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<p1:person") != std::string::npos);
@@ -478,11 +480,8 @@ TestSuite _("PublishPresence",
  * If you sent them simultaneously extended notify won't be enabled.
  */
 void PublishTest::crossSubscribe(const string& aorPublisher, const string& aorSubscriber) {
-	insertRegistrarContact(aorPublisher, "8888");
-	insertRegistrarContact(aorSubscriber, "9999");
-
 	belleSipSubscriber = make_unique<belle_sip::Agent>(
-	    "0.0.0.0", 9999, "TCP",
+	    "0.0.0.0", BELLE_SIP_LISTENING_POINT_RANDOM_PORT, "TCP",
 	    [this](int status) {
 		    if (status != 100) {
 			    BC_ASSERT_CPP_EQUAL(status, 200);
@@ -514,15 +513,8 @@ void PublishTest::crossSubscribe(const string& aorPublisher, const string& aorSu
 		    }
 	    });
 
-	const auto bodyPublisher = getSubscribeBody(aorPublisher, "8888");
-	belleSipSubscriber->sendRawRequest(getSubscribeHeaders(aorSubscriber, "9999", bodyPublisher.size()), bodyPublisher);
-
-	CoreAssert asserter{mPresence, *belleSipSubscriber};
-	asserter.wait([this]() { return LOOP_ASSERTION(isRequestAccepted == 1 && isNotifyReceived == 2); })
-	    .hard_assert_passed();
-
 	belleSipPublisher = make_unique<belle_sip::Agent>(
-	    "0.0.0.0", 8888, "TCP",
+	    "0.0.0.0", BELLE_SIP_LISTENING_POINT_RANDOM_PORT, "TCP",
 	    [this](int status, const belle_sip_response_event_t* event) {
 		    if (status != 100) {
 			    BC_ASSERT_CPP_EQUAL(status, 200);
@@ -539,8 +531,22 @@ void PublishTest::crossSubscribe(const string& aorPublisher, const string& aorSu
 	    },
 	    [this](const belle_sip_request_event_t*) { isNotifyReceivedPublisher++; });
 
-	const auto bodySubscriber = getSubscribeBody(aorSubscriber, "9999");
-	belleSipPublisher->sendRawRequest(getSubscribeHeaders(aorPublisher, "8888", bodySubscriber.size()), bodySubscriber);
+	mPublisherPort = to_string(belleSipPublisher->getListeningPort());
+	mSubscriberPort = to_string(belleSipSubscriber->getListeningPort());
+	insertRegistrarContact(aorPublisher, mPublisherPort);
+	insertRegistrarContact(aorSubscriber, mSubscriberPort);
+
+	const auto bodyPublisher = getSubscribeBody(aorPublisher);
+	belleSipSubscriber->sendRawRequest(getSubscribeHeaders(aorSubscriber, mSubscriberPort, bodyPublisher.size()),
+	                                   bodyPublisher);
+
+	CoreAssert asserter{mPresence, *belleSipSubscriber};
+	asserter.wait([this]() { return LOOP_ASSERTION(isRequestAccepted == 1 && isNotifyReceived == 2); })
+	    .hard_assert_passed();
+
+	const auto bodySubscriber = getSubscribeBody(aorSubscriber);
+	belleSipPublisher->sendRawRequest(getSubscribeHeaders(aorPublisher, mPublisherPort, bodySubscriber.size()),
+	                                  bodySubscriber);
 
 	asserter.registerSteppable(*belleSipPublisher);
 	asserter
@@ -554,11 +560,11 @@ string PublishTest::getSubscribeHeaders(const string& aor, const string& port, s
 	stringstream request{};
 	request << "SUBSCRIBE sip:rls@sip.linphone.org SIP/2.0\r\n"
 	        << "Via: SIP/2.0/TCP 127.0.0.1:5065;alias;branch=z9hG4bK.t5WuIfh8s\r\n"
-	        << "From: <" + aor + ":" + port + ">;tag=8yWIE9wnu\r\n"
+	        << "From: <" + aor + ">;tag=8yWIE9wnu\r\n"
 	        << "To: sips:rls@sip.linphone.org\r\n"
 	        << "CSeq: 20 SUBSCRIBE\r\n"
 	        << "Call-ID: wwIxEBATmW\r\n"
-	        << "Route: <sip:127.0.0.1:5065;transport=tcp;lr>\r\n"
+	        << "Route: <" << getPresenceUri() << ";lr>\r\n"
 	        << "Supported: eventlist\r\n"
 	        << "Event: presence\r\n"
 	        << "Content-Type: application/resource-lists+xml\r\n"
@@ -568,13 +574,13 @@ string PublishTest::getSubscribeHeaders(const string& aor, const string& port, s
 	return request.str();
 };
 
-string PublishTest::getSubscribeBody(const string& aor, const string& port) {
+string PublishTest::getSubscribeBody(const string& aor) {
 	// clang-format off
 	return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n"
 		   "<resource-lists xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\r\n"
 		   "xmlns=\"urn:ietf:params:xml:ns:resource-lists\">\r\n"
 		   " <list version=\"2\" fullState=\"true\">\r\n"
-		   "  <entry uri=\"" + aor + ":" + port + "\"/>\r\n"
+		   "  <entry uri=\"" + aor + "\"/>\r\n"
 		   " </list>\r\n"
 		   "</resource-lists>\r\n";
 	// clang-format on

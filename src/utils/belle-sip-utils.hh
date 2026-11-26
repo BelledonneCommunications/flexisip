@@ -152,4 +152,19 @@ private:
 	friend shared_ptr<T>;
 };
 
+/**
+ * Deleter on strings allocated by belle-sip, e.g. with belle_sip_uri_to_string().
+ */
+struct BelleSipStringDeleter {
+	constexpr BelleSipStringDeleter() noexcept = default;
+	void operator()(char* ptr) const noexcept {
+		belle_sip_free(ptr);
+	}
+};
+
+/**
+ * Owning pointer on a string allocated by belle-sip.
+ */
+using BelleSipString = std::unique_ptr<char, BelleSipStringDeleter>;
+
 } // namespace bellesip

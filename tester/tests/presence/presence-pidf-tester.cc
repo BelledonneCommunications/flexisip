@@ -16,9 +16,12 @@
     along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include <optional>
+
 #include "utils/background-thread.hh"
 #include "utils/belle-sip/agent.hh"
 #include "utils/core-assert.hh"
+#include "utils/listening-socket.hh"
 #include "utils/http-mock/http1-mock.hh"
 #include "utils/test-patterns/presence-test.hh"
 #include "utils/test-suite.hh"
@@ -100,7 +103,7 @@ protected:
 		        << "To: sips:rls@sip.linphone.org\r\n"
 		        << "CSeq: 20 SUBSCRIBE\r\n"
 		        << "Call-ID: wwIxEBATmW\r\n"
-		        << "Route: <sip:127.0.0.1:5065;transport=tcp;lr>\r\n"
+		        << "Route: <" << getPresenceUri() << ";lr>\r\n"
 		        << "Supported: eventlist\r\n"
 		        << "Event: presence\r\n"
 		        << "Content-Type: application/resource-lists+xml\r\n"
@@ -131,13 +134,18 @@ protected:
 class PidfMultipleDevices : public SubscribeNotifyTest {
 protected:
 	void insertRegistrarContact() override {
+		// Second device: a reserved port held without listening for the whole test, so that the connection
+		// attempts to it are deterministically refused.
+		mSecondDevicePort.emplace();
 		mInserter->setAor("sip:test@127.0.0.1")
 		    .setExpire(100s)
 		    .setContactParams({"+org.linphone.specs=\"conference/1.8,ephemeral\""})
 		    .insert({"sip:test@127.0.0.1:" + mClientPort + ";transport=tcp;"})
 		    .setContactParams({"+org.linphone.specs=\"groupchat/1.2,lime\""})
-		    .insert({"sip:test@127.0.0.1:12345;transport=tcp;"});
+		    .insert({"sip:test@127.0.0.1:" + to_string(mSecondDevicePort->port()) + ";transport=tcp;"});
 	};
+
+	optional<ReservedPort> mSecondDevicePort{};
 
 	string getSubscribeHeaders(size_t contentLength) override {
 		stringstream request{};
@@ -147,7 +155,7 @@ protected:
 		        << "To: sips:rls@sip.linphone.org\r\n"
 		        << "CSeq: 20 SUBSCRIBE\r\n"
 		        << "Call-ID: wwIxEBATmW\r\n"
-		        << "Route: <sip:127.0.0.1:5065;transport=tcp;lr>\r\n"
+		        << "Route: <" << getPresenceUri() << ";lr>\r\n"
 		        << "Supported: eventlist\r\n"
 		        << "Event: presence\r\n"
 		        << "Content-Type: application/resource-lists+xml\r\n"
