@@ -32,7 +32,6 @@
 #include "utils/server/b2bua-and-proxy-server.hh"
 #include "utils/server/proxy-server.hh"
 #include "utils/string-formatter.hh"
-#include "utils/temp-file.hh"
 #include "utils/test-patterns/test.hh"
 #include "utils/test-suite.hh"
 #include "utils/tmp-dir.hh"
@@ -50,7 +49,9 @@ using namespace std::string_literals;
     Test that the B2BUA does not crash, and simply declines the call.
 */
 void invalidUriTriggersDecline() {
-	TempFile providersJson{R"json({
+	TmpDir configDir{"b2bua::sip-bridge::bridging::"s + __func__};
+	const auto providersJson = configDir.path() / "providers.json";
+	ofstream{providersJson} << R"json({
         "schemaVersion": 2,
         "providers": [
             {
@@ -78,7 +79,7 @@ void invalidUriTriggersDecline() {
                 ]
             }
         }
-    })json"};
+    })json";
 	Server proxy{{
 	    // Requesting bind on port 0 to let the kernel find any available port
 	    {"global/transports", "sip:127.0.0.1:0;transport=tcp"},
@@ -86,9 +87,8 @@ void invalidUriTriggersDecline() {
 	    {"module::Registrar/reg-domains", "example.org"},
 	    {"b2bua-server/application", "sip-bridge"},
 	    {"b2bua-server/transport", "sip:127.0.0.1:0;transport=tcp"},
-	    {"b2bua-server::sip-bridge/providers", providersJson.getFilename()},
-	    // B2bua use writable-dir instead of var folder
-	    {"b2bua-server/data-directory", bcTesterWriteDir()},
+	    {"b2bua-server::sip-bridge/providers", providersJson},
+	    {"b2bua-server/data-directory", configDir.path()},
 	}};
 	proxy.start();
 	const auto b2buaLoop = std::make_shared<sofiasip::SuRoot>();

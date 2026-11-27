@@ -19,6 +19,7 @@
 #include "b2bua/sip-bridge/sip-bridge.hh"
 
 #include <chrono>
+#include <fstream>
 
 #include "linphone++/linphone.hh"
 #include <json/reader.h>
@@ -30,7 +31,7 @@
 #include "utils/server/b2bua-and-proxy-server.hh"
 #include "utils/server/proxy-server.hh"
 #include "utils/string-formatter.hh"
-#include "utils/temp-file.hh"
+#include "utils/tmp-dir.hh"
 #include "utils/test-patterns/test.hh"
 #include "utils/test-suite.hh"
 
@@ -81,19 +82,19 @@ void disableAccountsUnregistrationOnServerShutdown() {
         }
     })json",
 	                           '', ''};
-	TempFile providersJson{};
+	TmpDir configDir{"b2bua::sip-bridge::lifecycle::"s + __func__};
+	const auto providersJson = configDir.path() / "providers.json";
 	Server proxy{{
 	    {"global/transports", "sip:127.0.0.1:0;transport=tcp"},
 	    {"module::Registrar/enabled", "true"},
 	    {"module::Registrar/reg-domains", domain},
 	    {"b2bua-server/application", "sip-bridge"},
 	    {"b2bua-server/transport", "sip:127.0.0.1:0;transport=tcp"},
-	    {"b2bua-server::sip-bridge/providers", providersJson.getFilename()},
-	    // B2bua use writable-dir instead of var folder
-	    {"b2bua-server/data-directory", bcTesterWriteDir()},
+	    {"b2bua-server::sip-bridge/providers", providersJson},
+	    {"b2bua-server/data-directory", configDir.path()},
 	}};
 	proxy.start();
-	providersJson.writeStream() << jsonConfig.format({{"port", proxy.getFirstPort()}, {"domain", domain}});
+	ofstream{providersJson} << jsonConfig.format({{"port", proxy.getFirstPort()}, {"domain", domain}});
 	const auto b2buaLoop = std::make_shared<sofiasip::SuRoot>();
 	const auto b2buaServer = std::make_shared<B2buaServer>(b2buaLoop, proxy.getConfigManager());
 	b2buaServer->init();

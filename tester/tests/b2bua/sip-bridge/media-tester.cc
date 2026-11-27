@@ -19,6 +19,7 @@
 #include "b2bua/sip-bridge/sip-bridge.hh"
 
 #include <chrono>
+#include <fstream>
 
 #include "linphone++/linphone.hh"
 
@@ -31,6 +32,7 @@
 #include "utils/server/b2bua-and-proxy-server.hh"
 #include "utils/server/proxy-server.hh"
 #include "utils/temp-file.hh"
+#include "utils/tmp-dir.hh"
 #include "utils/test-patterns/test.hh"
 #include "utils/test-suite.hh"
 
@@ -139,7 +141,8 @@ void overrideSpecialOptions() {
 }
 
 void maxCallDuration() {
-	TempFile providersJson{};
+	TmpDir configDir{"b2bua::sip-bridge::media::"s + __func__};
+	const auto providersJson = configDir.path() / "providers.json";
 	Server proxy{{
 	    // Requesting bind on port 0 to let the kernel find any available port
 	    {"global/transports", "sip:127.0.0.1:0;transport=tcp"},
@@ -147,18 +150,17 @@ void maxCallDuration() {
 	    {"b2bua-server/application", "sip-bridge"},
 	    // Call will be interrupted after 1s
 	    {"b2bua-server/max-call-duration", "1"},
-	    {"b2bua-server::sip-bridge/providers", providersJson.getFilename()},
+	    {"b2bua-server::sip-bridge/providers", providersJson},
 	    // Forward everything to the b2bua
 	    {"module::B2bua/enabled", "true"},
 	    {"module::Registrar/enabled", "true"},
 	    {"module::Registrar/reg-domains", "sip.provider1.com sip.company1.com"},
 	    // Media Relay has problem when everyone is running on localhost
 	    {"module::MediaRelay/enabled", "false"},
-	    // B2bua use writable-dir instead of var folder
-	    {"b2bua-server/data-directory", bcTesterWriteDir()},
+	    {"b2bua-server/data-directory", configDir.path()},
 	}};
 	proxy.start();
-	providersJson.writeStream() << R"([
+	ofstream{providersJson} << R"([
         {"mediaEncryption": "none",
          "enableAvpf": false,
          "name": "Max call duration test provider",

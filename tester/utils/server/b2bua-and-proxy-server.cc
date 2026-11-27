@@ -60,9 +60,9 @@ void B2buaAndProxyServer::startB2bua() {
 	const auto& configRoot = *getConfigManager()->getRoot();
 	const auto& b2buaConfig = *configRoot.get<GenericStruct>("b2bua-server");
 
-	// Need a writable dir to store DTLS-SRTP self-signed certificate (even if the config file is empty).
-	// Force to use writable-dir instead of var directory.
-	b2buaConfig.get<ConfigString>("data-directory")->set(bcTesterWriteDir());
+	// The declared default points to a shared var directory: use this instance's temporary directory
+	// instead, which stores the DTLS-SRTP self-signed certificate.
+	b2buaConfig.get<ConfigString>("data-directory")->set(mDataDirectory.path());
 
 	// Start B2BUA server.
 	mB2buaServer->init();

@@ -543,6 +543,7 @@ private:
    TODO: refactor pause tests to remove code duplication.
  */
 void pauseWithAudioInactive() {
+	TmpDir configDir{"B2bua::"s + __func__};
 	Server proxy{{
 	    {"global/transports", "sip:127.0.0.1:0;transport=tcp"},
 	    {"b2bua-server/transport", "sip:127.0.0.1:0;transport=tcp"},
@@ -553,8 +554,7 @@ void pauseWithAudioInactive() {
 	    {"module::Registrar/reg-domains", "example.org"},
 	    // Media Relay has problem when everyone is running on localhost
 	    {"module::MediaRelay/enabled", "false"},
-	    // B2bua use writable-dir instead of var folder
-	    {"b2bua-server/data-directory", bcTesterWriteDir()},
+	    {"b2bua-server/data-directory", configDir.path()},
 	}};
 	proxy.start();
 
@@ -640,6 +640,7 @@ void pauseWithAudioInactive() {
     TODO: refactor pause tests to remove code duplication.
  */
 void answerToPauseWithAudioInactive() {
+	TmpDir configDir{"B2bua::"s + __func__};
 	Server proxy{{
 	    {"global/transports", "sip:127.0.0.1:0;transport=tcp"},
 	    {"b2bua-server/transport", "sip:127.0.0.1:0;transport=tcp"},
@@ -650,8 +651,7 @@ void answerToPauseWithAudioInactive() {
 	    {"module::Registrar/reg-domains", "example.org"},
 	    // Media Relay has problem when everyone is running on localhost
 	    {"module::MediaRelay/enabled", "false"},
-	    // B2bua use writable-dir instead of var folder
-	    {"b2bua-server/data-directory", bcTesterWriteDir()},
+	    {"b2bua-server/data-directory", configDir.path()},
 	}};
 	proxy.start();
 
@@ -941,6 +941,7 @@ void resumeCallPausedOnBothSides() {
     - The Proxy verifies that the B2BUA accepts the re-INVITE without the custom attribute.
 */
 void unknownMediaAttrAreFilteredOutOnReinvites() {
+	TmpDir configDir{"B2bua::"s + __func__};
 	static const auto& mediaAttribute = "filtered-out-custom-media-attribute"s;
 	constexpr auto findMediaAttribute = [](auto& result) {
 		return [&result](auto&& event) {
@@ -975,8 +976,7 @@ void unknownMediaAttrAreFilteredOutOnReinvites() {
 	        {"module::Registrar/reg-domains", "example.org"},
 	        // Media Relay has problem when everyone is running on localhost
 	        {"module::MediaRelay/enabled", "false"},
-	        // B2bua use writable-dir instead of var folder
-	        {"b2bua-server/data-directory", bcTesterWriteDir()},
+	        {"b2bua-server/data-directory", configDir.path()},
 	    },
 	    &hooks,
 	};
@@ -1597,7 +1597,7 @@ void transportAndOneConnectionPerAccount() {
 	                          << "application=sip-bridge\n"
 	                          << "transport=sip:127.0.0.1:0;transport=" << incomingTransport << '\n'
 	                          << "one-connection-per-account=" << boolalpha << oneConnectionPerAccount << '\n'
-	                          << "data-directory=" << bcTesterWriteDir().string() << '\n'
+	                          << "data-directory=" << directory.path().string() << '\n'
 	                          << "[b2bua-server::sip-bridge]\n"
 	                          << "providers=" << providersConfigPath.string();
 
@@ -1773,7 +1773,7 @@ void transportInitialization(const string& incomingTransport) {
 
 	ofstream{b2buaConfigPath} << "[b2bua-server]\n"
 	                          << "transport=sip:127.0.0.1:0;transport=" << incomingTransport << '\n'
-	                          << "data-directory=" << bcTesterWriteDir().string() << '\n';
+	                          << "data-directory=" << directory.path().string() << '\n';
 	const auto suRoot = make_shared<SuRoot>();
 	const auto config = make_shared<ConfigManager>();
 	config->load(b2buaConfigPath);

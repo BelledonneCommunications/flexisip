@@ -44,4 +44,5 @@ std::filesystem::path bcTesterResourceDir() {
 	return std::filesystem::canonical(bc_tester_get_resource_dir_prefix());
 }
 
+
 } // namespace flexisip::tester

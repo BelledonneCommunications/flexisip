@@ -57,11 +57,14 @@ process::Process RedisServer::spawn(const RedisServer::Params& params) {
 	    // disable snapshotting (persistence) to avoid polluting the test
 	    // env with useless files, and avoid disk writes.
 	    "--save", "",
+	    // stream the RDB to the replicas over the socket instead of writing dump.rdb
+	    // to the working directory on every sync.
+	    "--repl-diskless-sync", "yes",
 	    // save 5s on replica sync (affects the master node)
 	    "--repl-diskless-sync-delay", "0",
-	    // avoid creating files on the replica
-	    // TODO: uncomment when we drop support for redis <6.0 (rocky8)
-	    //"--repl-diskless-load", "on-empty-db",
+	    // avoid creating files on the replica: load the RDB received on sync
+	    // directly into memory when its database is empty (fresh replica).
+	    "--repl-diskless-load", "on-empty-db",
 	    //
 	};
 	const auto& addSingleValueArg = [&argv](const auto& name, const auto& value) {

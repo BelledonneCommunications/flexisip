@@ -19,6 +19,7 @@
 #include "b2bua/sip-bridge/sip-bridge.hh"
 
 #include <chrono>
+#include <fstream>
 
 #include "belle-sip/auth-helper.h"
 #include "linphone++/linphone.hh"
@@ -33,7 +34,6 @@
 #include "utils/server/proxy-server.hh"
 #include "utils/server/redis-server.hh"
 #include "utils/string-formatter.hh"
-#include "utils/temp-file.hh"
 #include "utils/test-patterns/test.hh"
 #include "utils/test-suite.hh"
 #include "utils/tmp-dir.hh"
@@ -50,9 +50,9 @@ using namespace std::chrono_literals;
 using namespace std::string_literals;
 
 void loadAccountsFromSQL() {
-	TmpDir sqliteDbDir{"b2bua::bridge::loadAccountsFromSQL"};
-	const auto& sqliteDbFilePath = sqliteDbDir.path() / "db.sqlite";
-	const auto& providersConfigPath = sqliteDbDir.path() / "providers.json";
+	TmpDir configDir{"b2bua::sip-bridge::accounts::"s + __func__};
+	const auto& sqliteDbFilePath = configDir.path() / "db.sqlite";
+	const auto& providersConfigPath = configDir.path() / "providers.json";
 	try {
 		soci::session sql(soci::sqlite3, sqliteDbFilePath);
 		sql << R"sql(CREATE TABLE users (
@@ -109,8 +109,7 @@ void loadAccountsFromSQL() {
 	    {"b2bua-server/application", "sip-bridge"},
 	    {"b2bua-server/transport", "sip:127.0.0.1:0;transport=tcp"},
 	    {"b2bua-server::sip-bridge/providers", providersConfigPath},
-	    // B2bua use writable-dir instead of var folder
-	    {"b2bua-server/data-directory", bcTesterWriteDir()},
+	    {"b2bua-server/data-directory", configDir.path()},
 	}};
 	proxy.start();
 	std::ofstream{providersConfigPath} << jsonConfig.format({
@@ -192,7 +191,7 @@ void invalidSQLLoaderThreadPoolSize() {
 	configManager->setOverrideMap({
 	    {"b2bua-server/application", "sip-bridge"},
 	    {"b2bua-server/transport", "sip:127.0.0.1:0;transport=tcp"},
-	    {"b2bua-server/data-directory", bcTesterWriteDir()},
+	    {"b2bua-server/data-directory", configDir.path()},
 	    {"b2bua-server::sip-bridge/providers", sipBridgeConfig.string()},
 	});
 	configManager->applyOverrides(true);
@@ -270,19 +269,20 @@ void authenticatedAccounts() {
         }
     })json",
 	                           '', ''};
-	TempFile providersJson{};
+	TmpDir configDir{"b2bua::sip-bridge::accounts::"s + __func__};
+	const auto providersJson = configDir.path() / "providers.json";
+	const auto authDb = configDir.path() / "authDb.txt";
 
 	// Db file backend doesn't support clrtxt if realm is not equal to domain
 	char anotherClrTxtHa1[33];
 	belle_sip_auth_helper_compute_ha1("another-cleartext", realm, password, anotherClrTxtHa1);
 
 	// clang-format off
-    TempFile authDb{"version:1\n\n"s +
+    ofstream{authDb} << "version:1\n\n"s +
         "cleartext@" + domain1 + " clrtxt:" + password + " ;\n"
         "ha1-md5@" + domain1 + " clrtxt:" + password + " ;\n"
         "another-cleartext@" + domain2 + " md5:" + anotherClrTxtHa1 + " ;\n"
-        "another-ha1-md5@" + domain2 + " md5:" + anotherHa1 + " ;\n"
-    };
+        "another-ha1-md5@" + domain2 + " md5:" + anotherHa1 + " ;\n";
 	// clang-format on
 
 	const auto serverDomains = std::string(domain1) + " " + domain2;
@@ -293,19 +293,18 @@ void authenticatedAccounts() {
 	    {"module::Registrar/reg-domains", serverDomains},
 	    {"b2bua-server/application", "sip-bridge"},
 	    {"b2bua-server/transport", "sip:127.0.0.1:0;transport=tcp"},
-	    {"b2bua-server::sip-bridge/providers", providersJson.getFilename()},
+	    {"b2bua-server::sip-bridge/providers", providersJson},
 	    {"module::Authentication/enabled", "true"},
 	    {"module::Authentication/auth-domains", serverDomains},
 	    {"module::Authentication/realm", realm},
 	    {"module::Authentication/db-implementation", "file"},
-	    {"module::Authentication/file-path", authDb.getFilename()},
+	    {"module::Authentication/file-path", authDb},
 	    // Force all requests to be challenged, even un-REGISTERs
 	    {"module::Authentication/nonce-expires", "0"},
-	    // B2bua use writable-dir instead of var folder
-	    {"b2bua-server/data-directory", bcTesterWriteDir()},
+	    {"b2bua-server/data-directory", configDir.path()},
 	}};
 	proxy.start();
-	providersJson.writeStream() << jsonConfig.format({
+	ofstream{providersJson} << jsonConfig.format({
 	    {"port", proxy.getFirstPort()},
 	    {"domain1", domain1},
 	    {"domain2", domain2},
@@ -395,8 +394,7 @@ void oneConnectionPerAccount() {
 	        // The transport here does not matter, what matters is that the B2BUA binds to a random port
 	        {"b2bua-server/transport", "sip:127.0.0.1:0;transport=tcp"},
 	        {"b2bua-server/application", "sip-bridge"},
-	        // B2bua use writable-dir instead of var folder
-	        {"b2bua-server/data-directory", bcTesterWriteDir()},
+	        {"b2bua-server/data-directory", configDir.path()},
 	        {"b2bua-server/one-connection-per-account", std::to_string(separateConnections)},
 	        {"b2bua-server::sip-bridge/providers", sipBridgeConfig.string()},
 	    },

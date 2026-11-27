@@ -28,6 +28,7 @@
 #include "client-builder.hh"
 #include "client-call.hh"
 #include "client-core.hh"
+#include "tmp-dir.hh"
 
 #include "call-assert.hh"
 #include "core-assert.hh"
@@ -50,17 +51,19 @@ std::shared_ptr<Config> emptyCoreConfig() {
 }
 
 std::shared_ptr<linphone::Core> minimalCore() {
+	// All the client cores of the process share this directory. It is deleted when the process exits normally;
+	// a crashed process leaves it behind, which helps post-mortem debugging.
+	static const TmpDir dataDir{"client-core-data"};
 	const auto factory = linphone::Factory::get();
-	const auto dataDir = std::string(bc_tester_get_writable_dir_prefix());
 	auto linphoneConfig = factory->createConfig("");
 
 	linphoneConfig->setBool("logging", "disable_stdout", true);
-	linphoneConfig->setString("storage", "call_logs_db_uri", dataDir + "/null");
-	linphoneConfig->setString("storage", "zrtp_secrets_db_uri", dataDir + "/null");
-	linphoneConfig->setString("storage", "uri", dataDir + "/null");
+	linphoneConfig->setString("storage", "call_logs_db_uri", dataDir.path().string() + "/null");
+	linphoneConfig->setString("storage", "zrtp_secrets_db_uri", dataDir.path().string() + "/null");
+	linphoneConfig->setString("storage", "uri", dataDir.path().string() + "/null");
 	linphoneConfig->setString("lime", "x3dh_db_path", ":memory:");
 	auto core = factory->createCoreWithConfig(linphoneConfig, nullptr);
-	factory->setDataDir(bcTesterWriteDir() / "");
+	factory->setDataDir(dataDir.path() / "");
 	auto clientTransport = factory->createTransports();
 	clientTransport->setTcpPort(LC_SIP_TRANSPORT_DONTBIND);
 	clientTransport->setUdpPort(LC_SIP_TRANSPORT_DONTBIND);

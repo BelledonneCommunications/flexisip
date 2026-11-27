@@ -23,6 +23,7 @@
 #include "b2bua/sip-bridge/configuration/v1.hh"
 #include "b2bua/sip-bridge/sip-bridge.hh"
 #include "bc-utils.hh"
+#include "tmp-dir.hh"
 #include "utils/server/proxy-server.hh"
 
 namespace flexisip::tester {
@@ -66,6 +67,8 @@ public:
 private:
 	SipUri mB2buaUri{};
 	bool mProxyIsStarted{};
+	// Declared before mB2buaServer so that it is destroyed only after the B2BUA server stopped.
+	TmpDir mDataDirectory{"B2buaAndProxyServer"};
 	std::shared_ptr<B2buaServer> mB2buaServer{};
 };
 
