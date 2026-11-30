@@ -186,7 +186,12 @@ public:
 	}
 
 	/**
-	 * @return a pair of ip addresses: <public-ip, bind-ip> suitable for destination.
+	 * @brief Pick the address pair to advertise to a given destination.
+	 *
+	 * @warning hostnames are NOT resolved here; a hostname simply falls through to the public-IP fallback.
+	 *
+	 * @return a pair <advertised-ip, bind-ip>. If destination belongs to one of the local networks, the matching local
+	 * interface IP is advertised so that media stays on the internal network. Otherwise the public IP is used.
 	 */
 	std::pair<std::string, std::string> getPreferredIp(const std::string& destination) const;
 	/**

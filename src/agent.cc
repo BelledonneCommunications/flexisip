@@ -851,34 +851,33 @@ void Agent::unloadConfig() {
 }
 
 pair<string, string> Agent::getPreferredIp(const string& destination) const {
-	int err;
-	struct addrinfo hints;
-	string dest = (destination[0] == '[') ? destination.substr(1, destination.size() - 2) : destination;
-	memset(&hints, 0, sizeof(hints));
-	hints.ai_family = AF_UNSPEC;
-	hints.ai_flags = AI_NUMERICHOST;
-	bool isIpv6;
-
-	struct addrinfo* result;
-	err = getaddrinfo(dest.c_str(), NULL, &hints, &result);
-	if (err == 0) {
-		for (auto it = mNetworks.begin(); it != mNetworks.end(); ++it) {
-			if (it->isInNetwork(result->ai_addr)) {
-				freeaddrinfo(result);
-				return make_pair(it->getIP(), it->getIP());
+	if (uri_utils::isIpAddress(destination.data())) {
+		addrinfo* result;
+		addrinfo hints{.ai_flags = AI_NUMERICHOST, .ai_family = AF_UNSPEC};
+		const auto dest = uri_utils::isIpv6Reference(destination.data()) ? destination.substr(1, destination.size() - 2)
+		                                                                 : destination;
+		auto err = getaddrinfo(dest.c_str(), NULL, &hints, &result);
+		if (err == 0) {
+			for (const auto& mNetwork : mNetworks) {
+				if (mNetwork.isInNetwork(result->ai_addr)) {
+					freeaddrinfo(result);
+					return make_pair(mNetwork.getIP(), mNetwork.getIP());
+				}
 			}
+			freeaddrinfo(result);
+		} else {
+			LOGW << "Failed to get address info for '" << dest
+			     << "', further routing operations may not work as intended: " << gai_strerror(err);
 		}
-		freeaddrinfo(result);
-	} else {
-		LOGE << "getPreferredIp() getaddrinfo() error while resolving '" << dest << "': " << gai_strerror(err);
 	}
-	isIpv6 = strchr(dest.c_str(), ':') != NULL;
+
 	if (getResolvedPublicIp(true).empty()) {
 		// If no IPv6 available, fallback to ipv4 and relay on NAT64.
 		return make_pair(getResolvedPublicIp(), getRtpBindIp());
 	}
-	return isIpv6 ? make_pair(getResolvedPublicIp(true), getRtpBindIp(true))
-	              : make_pair(getResolvedPublicIp(), getRtpBindIp());
+
+	return uri_utils::isIpv6Address(destination.data()) ? make_pair(getResolvedPublicIp(true), getRtpBindIp(true))
+	                                                    : make_pair(getResolvedPublicIp(), getRtpBindIp());
 }
 
 int Agent::countUsInVia(sip_via_t* via) const {

@@ -102,6 +102,13 @@ Group changes to describe their impact on the project, as follows:
 ### [Removed]
 - **Proxy**: Modules parameters `from-domains` and `to-domains` (deprecated in 0.5.0).
 
+## [2.6.4] - Hotfix
+- **SDK version:** 5.5.41
+
+### [Fixed]
+- **Proxy/MediaRelay:** Error log "getPreferredIp() getaddrinfo() error" being triggered whereas no error actually
+  happened.
+
 ## [2.6.3] - 2026-12-02
 - **SDK version:** 5.5.41
 
