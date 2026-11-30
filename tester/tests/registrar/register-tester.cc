@@ -24,6 +24,8 @@
 #include "belle-sip/belle-sip.h"
 
 #include "agent.hh"
+#include "event-mock/event-mock.hh"
+#include "flexisip/module-registrar.hh"
 #include "flexisip/registrar/registar-listeners.hh"
 #include "registrar/binding-parameters.hh"
 #include "registrar/extended-contact.hh"
@@ -33,6 +35,7 @@
 #include "registrardb-redis.hh"
 #include "sofia-wrapper/nta-agent.hh"
 #include "sofia-wrapper/sip-header-private.hh"
+#include "transaction/outgoing-transaction.hh"
 #include "utils/asserts.hh"
 #include "utils/bc-utils.hh"
 #include "utils/belle-sip/agent.hh"
@@ -813,7 +816,7 @@ void wildcardContactHeaderWithoutBinding() {
 	auto transaction = client.createOutgoingTransaction(std::move(request), proxyUri);
 
 	asserter.wait([&transaction]() { return transaction->isCompleted(); }).assert_passed();
-	BC_ASSERT_CPP_EQUAL(transaction->getStatus(), 404);
+	BC_ASSERT_CPP_EQUAL(transaction->getStatus(), 200);
 }
 
 /*
@@ -1172,6 +1175,65 @@ void staticRecordsAliasesForkingRedisTest() {
 	});
 }
 
+void acceptRegisterWithoutContactHeader() {
+	Server proxy({
+	    {"module::Registrar/reg-domains", "sip.example.org"},
+	    {"module::DoSProtection/enabled", "false"},
+	});
+	proxy.start();
+
+	const string sipUri("sip:user@sip.example.org");
+
+	stringstream request{};
+	request << "REGISTER sip.example.org SIP/2.0\r\n"
+	        << "From: <" << sipUri << ">;tag=465687829\r\n"
+	        << "To: <" << sipUri << ">\r\n"
+	        << "Call-ID: stub-call-id\r\n"
+	        << "CSeq: 20 REGISTER\r\n"
+	        << "Content-Length: 0\r\n\r\n";
+
+	const auto result = processRequest(proxy.getAgent(), "Registrar", request.str());
+	BC_ASSERT_CPP_EQUAL(result.mIncoming->getStatus(), 200);
+}
+
+void acceptRegOnResponseRegisterWithoutContactHeader() {
+	Server proxy({
+	    {"module::Registrar/reg-domains", "*.example.org"},
+	    {"module::Registrar/reg-on-response", "true"},
+	    {"inter-domain-connections/relay-reg-to-domains", "true"},
+	    {"inter-domain-connections/relay-reg-to-domains-regex", "private.example.org"},
+	    {"module::DoSProtection/enabled", "false"},
+	});
+	proxy.start();
+
+	const string sipUri("sip:user@private.example.org");
+
+	stringstream request{};
+	request << "REGISTER anothersip.example.org SIP/2.0\r\n"
+	        << "From: <" << sipUri << ">;tag=465687829\r\n"
+	        << "To: <" << sipUri << ">\r\n"
+	        << "Call-ID: stub-call-id\r\n"
+	        << "CSeq: 20 REGISTER\r\n"
+	        << "Content-Length: 0\r\n\r\n";
+
+	auto result = processRequest(proxy.getAgent(), "Registrar", request.str());
+	BC_ASSERT_CPP_EQUAL(result.mIncoming->getStatus(), 100);
+	BC_ASSERT_CPP_EQUAL(result.mRequestState, RequestState::SUSPENDED);
+	// An event to be forwarded is returned.
+	BC_ASSERT_TRUE(result.mReturnedEvent != nullptr);
+
+	stringstream response{};
+	response << "SIP/2.0 200 Registration successful\r\n"
+	         << "From: <" << sipUri << ">;tag=465687829\r\n"
+	         << "To: <" << sipUri << ">\r\n"
+	         << "Call-ID: stub-call-id\r\n"
+	         << "CSeq: 20 REGISTER\r\n"
+	         << "Content-Length: 0\r\n\r\n";
+
+	processResponse(result, "Registrar", response.str());
+	BC_ASSERT_CPP_EQUAL(result.mIncoming->getStatus(), 200);
+}
+
 TestSuite _{
     "Register",
     {
@@ -1191,6 +1253,8 @@ TestSuite _{
         CLASSY_TEST(portHijackingProtection),
         CLASSY_TEST(staticRecordsAliasesForkingInternalDbTest),
         CLASSY_TEST(staticRecordsAliasesForkingRedisTest),
+        CLASSY_TEST(acceptRegisterWithoutContactHeader),
+        CLASSY_TEST(acceptRegOnResponseRegisterWithoutContactHeader),
     },
     SuiteDuration::Medium,
     Hooks().beforeEach([] {
@@ -1202,6 +1266,5 @@ TestSuite _{
 	    expectedFetchingDone = 0;
     }),
 };
-
 } // namespace
 } // namespace flexisip::tester

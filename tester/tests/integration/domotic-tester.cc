@@ -55,17 +55,80 @@ namespace {
  *                       |                                 | ------------------------------> |
  */
 
+// Ensure a device can register through the edge/cloud proxy.
+void registerThroughEdgeProxy() {
+	RedisServer redis{};
+	const string domain = "sip.example.org";
+
+	Server cloudProxy({
+	    {"inter-domain-connections/accept-domain-registrations", "true"},
+	    {"inter-domain-connections/relay-reg-to-domains", "true"},
+	    {"inter-domain-connections/relay-reg-to-domains-regex", domain},
+	    {"module::Registrar/reg-domains", "*"},
+	    {"module::Registrar/enable-gruu", "true"},
+	    {"module::Registrar/reg-on-response", "true"},
+	    {"module::DoSProtection/enabled", "false"},
+	});
+	cloudProxy.start();
+
+	TempFile domainFile(domain + " <sip:127.0.0.1:"s + cloudProxy.getFirstPort() + ">\n");
+
+	Server homeProxy{
+	    {
+	        {"inter-domain-connections/domain-registrations", domainFile.getFilename()},
+	        {"module::Registrar/reg-domains", domain},
+	        {"module::Registrar/enable-gruu", "true"},
+	        {"module::Registrar/db-implementation", "redis"},
+	        {"module::Registrar/redis-server-domain", "localhost"},
+	        {"module::Registrar/redis-server-port", std::to_string(redis.port())},
+	        {"module::DoSProtection/enabled", "false"},
+	    },
+	    // Use same root in order to iterate both proxies when un-registering
+	    cloudProxy.getRoot(),
+	};
+	homeProxy.start();
+	CoreAssert asserter{cloudProxy, homeProxy};
+
+	const string sipUri("sip:user@" + domain);
+	const string gruu = "urn:uuid:f81d4fae-7dec-11d0-a765-00a0c91e6bf6";
+
+	// clang-format off
+	const std::string registerRequest(
+		"REGISTER sip:" + domain + " SIP/2.0\r\n"
+		"From: <" + sipUri + ">;tag=465687829\r\n"
+		"To: <" + sipUri + ">\r\n"
+		"Call-ID: 1053183492" + "\r\n"
+		"CSeq: 20 REGISTER\r\n"
+		"Contact: <sip:user@127.0.0.1>;+sip.instance=\"<" + gruu + ">\"\r\n"
+		"Supported: gruu\r\n"
+		"Expires: 600\r\n"
+		"Content-Length: 0\r\n\r\n");
+	// clang-format on
+
+	sofiasip::NtaAgent client{cloudProxy.getRoot(), "sip:127.0.0.1:0"};
+	auto transaction = client.createOutgoingTransaction(registerRequest, "sip:127.0.0.1:"s + cloudProxy.getFirstPort());
+
+	ASSERT_PASSED(asserter.wait([&transaction] { return transaction->isCompleted(); }));
+
+	auto response = transaction->getResponse();
+	BC_HARD_ASSERT(response != nullptr);
+
+	const auto rawResponse = response->msgAsString();
+	SLOGD << "Server response:\n" << rawResponse;
+	BC_ASSERT_CPP_EQUAL(transaction->getStatus(), 200);
+}
+
 /*
  * Register a client at home which may be a doorbell and another one outside.
  * Ensure that calls may be established both ways.
  *
  * It checks:
- *  - domain-registrations on client and remote sides
+ *  - domain-registration between proxies
  *  - reg-on-response
  *  - Record-Route insertion in the domain registration case
  *  - TLS client transport
  */
-void localAndPublicProxies() {
+void twoWayCall() {
 	auto root = make_shared<sofiasip::SuRoot>();
 	RedisServer redis{};
 	const string domain = "sip.example.org";
@@ -144,7 +207,8 @@ void localAndPublicProxies() {
 
 TestSuite _("Domotic",
             {
-                CLASSY_TEST(localAndPublicProxies),
+                CLASSY_TEST(registerThroughEdgeProxy),
+                CLASSY_TEST(twoWayCall),
             },
             SuiteDuration::Short);
 } // namespace

@@ -89,18 +89,16 @@ OnRequestListener::OnRequestListener(ModuleRegistrar* module,
                                      unique_ptr<RequestSipEvent>&& ev,
                                      const RegistrarCommand& registrarCommand,
                                      const sip_from_t* sipuri,
-                                     sip_contact_t* contact,
+                                     const sip_contact_t* contact,
                                      sip_path_t* path)
-    : mModule(module), mEv(std::move(ev)), mRegistrarCommand(registrarCommand), mSipFrom(nullptr), mContact(nullptr),
-      mPath(nullptr) {
+    : mModule(module), mEv(std::move(ev)), mRegistrarCommand(registrarCommand) {
 	mEv->suspendProcessing();
 	su_home_init(&mHome);
+	if (sipuri) mSipFrom = sip_from_dup(&mHome, sipuri);
 	if (contact) mContact = sip_contact_copy(&mHome, contact);
 	if (path) mPath = sip_path_copy(&mHome, path);
-	if (sipuri) {
-		mSipFrom = sip_from_dup(&mHome, sipuri);
-	}
 }
+
 OnRequestListener::~OnRequestListener() {
 	su_home_deinit(&mHome);
 }
@@ -114,7 +112,7 @@ void OnRequestListener::onRecordFound(const shared_ptr<Record>& r) {
 	if (r) {
 		addEventLogRecordFound(mEv, r, mContact);
 		mModule->reply(*mEv, 200, "Registration successful", r->getContacts(ms->getHome()));
-		if (mContact) {
+		if (mContact && mContact->m_url[0].url_scheme[0] != '*') {
 			string uid = r->extractUniqueId(mContact);
 			mModule->getAgent()->getRegistrarDb().publish(
 			    Record::Key(mSipFrom->a_url, mModule->getAgent()->getRegistrarDb().useGlobalDomain()), uid);
@@ -129,13 +127,12 @@ void OnRequestListener::onRecordFound(const shared_ptr<Record>& r) {
 			LOGD << "Enable Pong2ping on IncomingTport[" << tport << "]";
 			tport_set_params(tport.get(), TPTAG_PONG2PING(1), TAG_END());
 		}
+	} else if (!mContact || mRegistrarCommand == RegistrarCommand::Clear) {
+		// RFC 3261 - 10.3.6 & 10.3.7
+		mModule->reply(*mEv, SIP_200_OK);
 	} else {
-		if (mRegistrarCommand == RegistrarCommand::Bind) {
-			LOGE << "Unexpected null record after trying to bind a user to the registrar";
-			mModule->reply(*mEv, SIP_500_INTERNAL_SERVER_ERROR);
-		} else {
-			mModule->reply(*mEv, SIP_404_NOT_FOUND);
-		}
+		LOGE << "Unexpected null record after trying to bind a user to the registrar";
+		mModule->reply(*mEv, SIP_500_INTERNAL_SERVER_ERROR);
 	}
 }
 
@@ -162,20 +159,22 @@ void OnResponseListener::onRecordFound(const shared_ptr<Record>& r) {
 	const shared_ptr<MsgSip>& ms = mEv->getMsgSip();
 
 	if (r == nullptr) {
-		if (mRegistrarCommand == RegistrarCommand::Bind) {
+		if (ms->getSip()->sip_contact && mRegistrarCommand == RegistrarCommand::Bind) {
 			LOGE << "Unexpected null record after trying to bind a user to the registrar";
 			mCtx->mRequestSipEvent->reply(SIP_500_INTERNAL_SERVER_ERROR, TAG_END());
 		} else {
-			mCtx->mRequestSipEvent->reply(SIP_404_NOT_FOUND, TAG_END());
+			mCtx->mRequestSipEvent->reply(SIP_200_OK, TAG_END());
 		}
-		mEv->terminateProcessing();
 		return;
 	}
 
-	string uid = r->extractUniqueId(mCtx->mRequestSipEvent->getSip()->sip_contact);
-	mModule->getAgent()->getRegistrarDb().publish(Record::Key(mCtx->mRequestSipEvent->getSip()->sip_from->a_url,
-	                                                          mModule->getAgent()->getRegistrarDb().useGlobalDomain()),
-	                                              uid);
+	if (const auto* contact = mCtx->mRequestSipEvent->getSip()->sip_contact) {
+		string uid = r->extractUniqueId(contact);
+		mModule->getAgent()->getRegistrarDb().publish(
+		    Record::Key(mCtx->mRequestSipEvent->getSip()->sip_from->a_url,
+		                mModule->getAgent()->getRegistrarDb().useGlobalDomain()),
+		    uid);
+	}
 
 	sip_contact_t* dbContacts = r->getContacts(ms->getHome());
 
@@ -187,6 +186,7 @@ void OnResponseListener::onRecordFound(const shared_ptr<Record>& r) {
 	mModule->removeInternalParams(reMs->getSip()->sip_contact);
 
 	addEventLogRecordFound(mEv, r, dbContacts);
+	// The response must be processed by the router module before sending it to the initial request.
 	mModule->getAgent()->injectResponse(std::move(mEv));
 }
 
@@ -544,8 +544,8 @@ void ModuleRegistrar::declareConfig(GenericStruct& moduleConfig) {
 	    {
 	        String,
 	        "message-expires-param-name",
-	        "Name of the custom Contact header parameter which is to indicate the expire "
-	        "time for chat message delivery.",
+	        "Name of the custom Contact header parameter which is to indicate the expire time for chat message "
+	        "delivery.",
 	        "message-expires",
 	    },
 	    {
@@ -818,33 +818,30 @@ unique_ptr<RequestSipEvent> ModuleRegistrar::onRequest(unique_ptr<RequestSipEven
 	// From managed domains
 	if (!isManagedDomain(sipurl.get())) return std::move(ev);
 
-	// Handle fetching
-	if (sip->sip_contact == nullptr) {
-		LOGI << "No SIP contact, it is a fetch only request for " << sipurl.str();
-		auto listener = make_shared<OnRequestListener>(this, std::move(ev), RegistrarCommand::Bind);
-		mAgent->getRegistrarDb().fetch(sipurl, listener);
+	// Domain registration case, does nothing for the moment
+	if (sipurl.getUser().empty() && !mAllowDomainRegistrations) {
+		LOGD << "Not accepting domain registration";
+		LOGUE << "Not accepting domain registration:  " << sipurl;
+		reply(*ev, 403, "Domain registration forbidden", nullptr);
 		return {};
 	}
 
-	// Reject malformed registrations
-	for (auto* contact = sip->sip_contact; contact != nullptr; contact = contact->m_next) {
-		if (!SipUri::hasParsingError(contact->m_url) || isValidWildcardContact(contact)) continue;
-
-		LOGD << "Request rejected, invalid 'Contact' header: '"
-		     << sip_header_as_string(ms->getHome(), reinterpret_cast<sip_header_t const*>(contact)) << "'";
-		reply(*ev, 400, "Invalid contact");
-		return {};
+	/* Evaluate whether the REGISTER needs to be answered and processed directly, or forwarded to an upstream server
+	 * which is the case when reg-on-response is enabled, but with a few exceptions listed below. */
+	bool updateOnResponse = mUpdateOnResponse;
+	if (updateOnResponse) {
+		if (sipurl.getUser().empty()) {
+			// This is a domain registration, it has to be answered directly.
+			updateOnResponse = false;
+		} else if (mAllowDomainRegistrations) {
+			/* Domain registrations are enabled. In this case we evaluate whether the
+			 * relay-reg-to-domains and the relay-reg-to-domains-regex properties allow this REGISTER
+			 * to be sent upstream. */
+			updateOnResponse = getAgent()->getDRM()->haveToRelayRegToDomain(sipurl.getHost());
+		}
 	}
+
 	const auto* expires = sip->sip_expires;
-	if (!usageOfWildcardContactIsCorrect(sip->sip_contact, expires)) {
-		reply(*ev, 400, "Invalid usage of wildcard '*' in Contact header field");
-		return {};
-	}
-	if (numberOfContactHeaders(sip->sip_contact) > mMaxContactsPerRegistration) {
-		reply(*ev, 403, "Too many contacts in REGISTER");
-		return {};
-	}
-
 	auto mainDelta = normalizeMainDelta(expires, mMinExpires, mMaxExpires);
 	if (!checkHaveExpire(sip->sip_contact, mainDelta)) {
 		const auto defaultExpires = chrono::duration_cast<chrono::seconds>(mDefaultExpires).count();
@@ -871,7 +868,7 @@ unique_ptr<RequestSipEvent> ModuleRegistrar::onRequest(unique_ptr<RequestSipEven
 
 	/* Initialize a connection ID, so that registration can be matched with the tport,
 	   in order to later identify aborted connections during subsequent registrations. */
-	{
+	if (sip->sip_contact && sip->sip_contact->m_url[0].url_scheme[0] != '*') {
 		ostringstream os;
 		uintptr_t connId = (tport_get_user_data(ev->getIncomingTport().get()))
 		                       ? reinterpret_cast<uintptr_t>(tport_get_user_data(ev->getIncomingTport().get()))
@@ -881,65 +878,71 @@ unique_ptr<RequestSipEvent> ModuleRegistrar::onRequest(unique_ptr<RequestSipEven
 		tport_set_user_data(ev->getIncomingTport().get(), reinterpret_cast<void*>(connId));
 	}
 
-	// Domain registration case, does nothing for the moment
-	if (sipurl.getUser().empty() && !mAllowDomainRegistrations) {
-		LOGD << "Not accepting domain registration";
-		LOGUE << "Not accepting domain registration:  " << sipurl;
-		reply(*ev, 403, "Domain registration forbidden", nullptr);
-		return {};
-	}
-
-	/* Evaluate whether the REGISTER needs to be answered and processed directly, or forwarded to an upstream server
-	 * which is the case when reg-on-response is enabled, but with a few exceptions listed below. */
-	bool updateOnResponse = mUpdateOnResponse;
 	if (updateOnResponse) {
-		if (sipurl.getUser().empty()) {
-			// This is a domain registration, it has to be answered directly.
-			updateOnResponse = false;
-		} else if (mAllowDomainRegistrations) {
-			/* Domain registrations are enabled. In this case we evaluate whether the
-			 * relay-reg-to-domains and the relay-reg-to-domains-regex properties allow this REGISTER
-			 * to be sent upstream. */
-			updateOnResponse = getAgent()->getDRM()->haveToRelayRegToDomain(sipurl.getHost());
-		}
+		/* Case where the module let the REGISTER being forwarded upstream.
+		 * The final response is generated upon receiving the response from the upstream server
+		 * in onResponse(). */
+		ev->createIncomingTransaction();
+		ev->reply(SIP_100_TRYING, SIPTAG_SERVER_STR(getAgent()->getServerString()), TAG_END());
+
+		// Let the modified initial event flow (will not be forked).
+		return createUpstreamRequest(std::move(ev), mainDelta);
 	}
-	if (!updateOnResponse) {
-		// Main case: the module directly answers to the REGISTER.
-		if ('*' == sip->sip_contact->m_url[0].url_scheme[0]) {
-			auto listener = make_shared<OnRequestListener>(this, std::move(ev), RegistrarCommand::Clear);
-			mStats.mCountClear->incrStart();
-			LOGD << "Clearing bindings";
-			listener->addStatCounter(mStats.mCountClear->finish);
-			mAgent->getRegistrarDb().clear(*ms, listener);
-		} else {
-			if (sipurl.getUser().empty() && mAssumeUniqueDomains) {
-				/*first clear to make sure that there is only one record*/
-				mAgent->getRegistrarDb().clear(*ms, make_shared<FakeFetchListener>());
-			}
-			BindingParameters parameter;
-			auto listener = make_shared<OnRequestListener>(this, std::move(ev), RegistrarCommand::Bind, sip->sip_from,
-			                                               sip->sip_contact, sip->sip_path);
-			mStats.mCountBind->incrStart();
-			LOGD << "Updating binding";
-			listener->addStatCounter(mStats.mCountBind->finish);
-			parameter.alias = false;
-			parameter.globalExpire = chrono::seconds{mainDelta};
-			parameter.version = 0;
-			parameter.isAliasFunction = [this, ms](const url_t* ct) -> bool {
-				return isAdjacentRegistration(ms->getSip()) && isManagedDomain(ct);
-			};
-			mAgent->getRegistrarDb().bind(*ms, parameter, listener);
-		}
+
+	// Handle fetching
+	if (sip->sip_contact == nullptr) {
+		LOGI << "No SIP contact, it is a fetch only request for " << sipurl.str();
+		auto listener = make_shared<OnRequestListener>(this, std::move(ev), RegistrarCommand::Bind, sip->sip_from,
+		                                               sip->sip_contact);
+		mAgent->getRegistrarDb().fetch(sipurl, listener);
 		return {};
 	}
-	/* Case where the module let the REGISTER being forwarded upstream.
-	 * The final response is generated upon receiving the response from the upstream server
-	 * in onResponse(). */
-	ev->createIncomingTransaction();
-	ev->reply(SIP_100_TRYING, SIPTAG_SERVER_STR(getAgent()->getServerString()), TAG_END());
 
-	// Let the modified initial event flow (will not be forked).
-	return createUpstreamRequest(std::move(ev), mainDelta);
+	// Reject malformed registrations
+	for (auto* contact = sip->sip_contact; contact != nullptr; contact = contact->m_next) {
+		if (!SipUri::hasParsingError(contact->m_url) || isValidWildcardContact(contact)) continue;
+
+		LOGD << "Request rejected, invalid 'Contact' header: '"
+		     << sip_header_as_string(ms->getHome(), reinterpret_cast<sip_header_t const*>(contact)) << "'";
+		reply(*ev, 400, "Invalid contact");
+		return {};
+	}
+	if (!usageOfWildcardContactIsCorrect(sip->sip_contact, expires)) {
+		reply(*ev, 400, "Invalid usage of wildcard '*' in Contact header field");
+		return {};
+	}
+	if (numberOfContactHeaders(sip->sip_contact) > mMaxContactsPerRegistration) {
+		reply(*ev, 403, "Too many contacts in REGISTER");
+		return {};
+	}
+	// Main case: the module directly answers to the REGISTER.
+	if ('*' == sip->sip_contact->m_url[0].url_scheme[0]) {
+		auto listener = make_shared<OnRequestListener>(this, std::move(ev), RegistrarCommand::Clear, sip->sip_from,
+		                                               sip->sip_contact);
+		mStats.mCountClear->incrStart();
+		LOGD << "Clearing bindings";
+		listener->addStatCounter(mStats.mCountClear->finish);
+		mAgent->getRegistrarDb().clear(*ms, listener);
+	} else {
+		if (sipurl.getUser().empty() && mAssumeUniqueDomains) {
+			/*first clear to make sure that there is only one record*/
+			mAgent->getRegistrarDb().clear(*ms, make_shared<FakeFetchListener>());
+		}
+		BindingParameters parameter;
+		auto listener = make_shared<OnRequestListener>(this, std::move(ev), RegistrarCommand::Bind, sip->sip_from,
+		                                               sip->sip_contact, sip->sip_path);
+		mStats.mCountBind->incrStart();
+		LOGD << "Updating binding";
+		listener->addStatCounter(mStats.mCountBind->finish);
+		parameter.alias = false;
+		parameter.globalExpire = chrono::seconds{mainDelta};
+		parameter.version = 0;
+		parameter.isAliasFunction = [this, ms](const url_t* ct) -> bool {
+			return isAdjacentRegistration(ms->getSip()) && isManagedDomain(ct);
+		};
+		mAgent->getRegistrarDb().bind(*ms, parameter, listener);
+	}
+	return {};
 }
 
 unique_ptr<RequestSipEvent> ModuleRegistrar::createUpstreamRequest(unique_ptr<RequestSipEvent>&& ev,
@@ -959,7 +962,7 @@ unique_ptr<RequestSipEvent> ModuleRegistrar::createUpstreamRequest(unique_ptr<Re
 		msg_header_remove_all(upstreamEv->getMsgSip()->getMsg(), (msg_pub_t*)sip, (msg_header_t*)sip->sip_contact);
 		msg_header_insert(upstreamEv->getMsgSip()->getMsg(), (msg_pub_t*)sip,
 		                  (msg_header_t*)sip_contact_create(home, (url_string_t*)gruuAddress, nullptr));
-	} else {
+	} else if (sip->sip_contact) {
 		// Legacy code: just cleaner contacts
 		ModuleToolbox::removeParamsFromContacts(home, sip->sip_contact, mParamsToRemove);
 		LOGD << "Removed push params:\n" << sip->sip_contact;
@@ -991,18 +994,22 @@ unique_ptr<ResponseSipEvent> ModuleRegistrar::onResponse(unique_ptr<ResponseSipE
 		return std::move(ev);
 	}
 
-	if (reSip->sip_status->st_status == 200) {
+	const auto status = reSip->sip_status->st_status;
+
+	if (status == 200) {
 		// Warning: here we give the RESPONSE sip message
 		const sip_expires_t* expires;
-		shared_ptr<MsgSip> request = transaction->getRequestMsg();
+		// bind with the original request received from the client
+		shared_ptr<MsgSip> request = context->mRequestSipEvent->getMsgSip();
 		if (request) {
 			expires = request->getSip()->sip_expires;
 		} else {
 			expires = reSip->sip_expires;
 		}
 		const int maindelta = normalizeMainDelta(expires, mMinExpires, mMaxExpires);
+		const auto* contact = request->getSip()->sip_contact;
 
-		if ('*' == request->getSip()->sip_contact->m_url[0].url_scheme[0]) {
+		if (contact && '*' == contact->m_url[0].url_scheme[0]) {
 			auto listener =
 			    make_shared<OnResponseListener>(this, std::move(ev), transaction, context, RegistrarCommand::Clear);
 			mStats.mCountClear->incrStart();
@@ -1023,11 +1030,10 @@ unique_ptr<ResponseSipEvent> ModuleRegistrar::onResponse(unique_ptr<ResponseSipE
 			};
 			listener->addStatCounter(mStats.mCountBind->finish);
 
-			// bind with the original request received from the client
-			mAgent->getRegistrarDb().bind(*context->mRequestSipEvent->getMsgSip(), parameter, listener);
+			mAgent->getRegistrarDb().bind(*request, parameter, listener);
 		}
 	}
-	if (reSip->sip_status->st_status >= 200) {
+	if (status >= 200) {
 		/*for all final responses, drop the context anyway*/
 		deleteResponseContext(context);
 	}

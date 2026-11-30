@@ -17,6 +17,13 @@ Group changes to describe their impact on the project, as follows:
 ## [2.8.0] - Alpha
 - **SDK version:** 5.5.41
 
+### [Fixed]
+- **Proxy:**
+  - **Registrar**
+    - Accept REGISTER without contact header.
+    - Answer `200 OK` instead of `404 Not Found` if no contacts are found in the database when receiving a valid
+      request to remove all contacts.
+
 ## [2.7.0] - Beta
 - **SDK version:** 5.5.41
 

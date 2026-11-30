@@ -20,8 +20,7 @@
 
 #include <memory>
 
-#include "flexisip/event.hh"
-
+#include "flexisip/sofia-wrapper/msg-sip.hh"
 namespace flexisip {
 
 class IncomingAgent {

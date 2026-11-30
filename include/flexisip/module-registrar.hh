@@ -44,8 +44,8 @@ public:
 	OnRequestListener(ModuleRegistrar* module,
 	                  std::unique_ptr<RequestSipEvent>&& ev,
 	                  const RegistrarCommand& registrarCommand,
-	                  const sip_from_t* sipuri = nullptr,
-	                  sip_contact_t* contact = nullptr,
+	                  const sip_from_t* sipuri,
+	                  const sip_contact_t* contact,
 	                  sip_path_t* path = nullptr);
 	~OnRequestListener() override;
 
@@ -60,10 +60,10 @@ private:
 	ModuleRegistrar* mModule;
 	std::unique_ptr<RequestSipEvent> mEv;
 	const RegistrarCommand mRegistrarCommand;
-	sip_from_t* mSipFrom;
 	su_home_t mHome;
-	sip_contact_t* mContact;
-	sip_path_t* mPath;
+	sip_from_t* mSipFrom{};
+	sip_contact_t* mContact{};
+	sip_path_t* mPath{};
 };
 
 class OnResponseListener : public ContactUpdateListener {
