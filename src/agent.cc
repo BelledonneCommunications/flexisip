@@ -231,7 +231,7 @@ filesystem::file_time_type getLastCertUpdate(TlsConfigInfo& tlsInfo) {
 }
 
 #if ENABLE_MDNS
-void mDnsRegisterCallback(void* data, int error) {
+void mDnsRegisterCallback([[maybe_unused]] void* data, int error) {
 	if (error != 0) LOGE_CTX(Agent::mLogPrefix) << "Error while registering a mDNS service";
 }
 #endif
