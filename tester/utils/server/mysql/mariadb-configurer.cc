@@ -48,7 +48,8 @@ std::unique_ptr<DbServerConfigurer> DbServerConfigurer::getConfigurer(MysqlServe
 }
 
 process::Process MariaDbConfigurer::initialSetup(const string& dataDirArg) {
-	process::Process setup([&dataDirArg] {
+	const auto tmpdirArg = "--tmpdir=" + mServer.getTmpdirPath().string();
+	process::Process setup([&dataDirArg, &tmpdirArg] {
 		::execl(MYSQL_SERVER_EXEC, MYSQL_SERVER_EXEC,
 		        // Some distros pack default install configurations (like default user), ignore that
 		        "--no-defaults",
@@ -57,7 +58,7 @@ process::Process MariaDbConfigurer::initialSetup(const string& dataDirArg) {
 		        // Skip InnoDB startup
 		        "--innodb=OFF", "--default-storage-engine=MEMORY",
 		        //
-		        dataDirArg.c_str(), nullptr);
+		        dataDirArg.c_str(), tmpdirArg.c_str(), nullptr);
 	});
 
 	{
@@ -95,6 +96,12 @@ process::Process MariaDbConfigurer::initialSetup(const string& dataDirArg) {
 	} // closing stdin
 
 	return setup;
+}
+
+std::vector<std::string> MariaDbConfigurer::getExecArgs() {
+	return {
+	    "--tmpdir=" + mServer.getTmpdirPath().string(),
+	};
 }
 
 } // namespace flexisip::tester

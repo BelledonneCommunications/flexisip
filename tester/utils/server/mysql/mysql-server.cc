@@ -33,6 +33,7 @@
 #include "soci/rowset.h"
 #include "soci/session.h"
 
+#include "asserts.hh"
 #include "flexisip-tester-config.hh"
 #include "flexisip/logmanager.hh"
 #include "utils/pipe.hh"
@@ -55,7 +56,7 @@ static constexpr string_view kGetAllDatabasesDropQuery{
 };
 
 MysqlServer::MysqlServer()
-    : mConfigurer{DbServerConfigurer::getConfigurer(*this)}, mDatadir(".mysql.db.d"),
+    : mConfigurer{DbServerConfigurer::getConfigurer(*this)}, mDatadir(".mysql.db.d"), mTmpdir(".mysql.tmp.d"),
       mDaemon([this]() { startDaemon(true); }), mReady(async(launch::async, [this]() { makeDaemonReady(); })) {}
 
 MysqlServer::~MysqlServer() {
@@ -106,7 +107,7 @@ void MysqlServer::startDaemon(bool initialize) {
 				    ::exit(EXIT_FAILURE);
 			    }
 		    },
-		    std::move(setup).wait());
+		    std::move(setup).wait(defaultLoopMinimumDuration() * 6));
 	}
 
 	std::vector<string> args = {
@@ -150,11 +151,11 @@ void MysqlServer::makeDaemonReady() {
 		auto chunk =
 		    Match(standardError->readUntilDataReceptionOrTimeout(0xFF, 20s))
 		        .against([](string&& chunk) { return std::move(chunk); },
-		                 [&fullLog](const SysErr& err) -> string {
+				         [&fullLog](const SysErr& err) -> string {
 			                 throw system_error{err.number(), generic_category(),
-			                                    "Error reading from mysql daemon stderr. read: \n" + fullLog};
+							                    "Error reading from mysql daemon stderr. read: \n" + fullLog};
 		                 },
-		                 [&fullLog, &standardError, &daemon = mDaemon, &iterations](const TimeOut& timeout) -> string {
+				         [&fullLog, &standardError, &daemon = mDaemon, &iterations](const TimeOut& timeout) -> string {
 			                 std::ostringstream msg{};
 			                 msg << "Timed out reading from mysql daemon stderr (" << *standardError << ") after "
 			                     << iterations << " iterations, and " << timeout.duration.count() << "µs.";
@@ -183,7 +184,7 @@ void MysqlServer::stop() {
 			SLOGE << "Failed to send quit signal to mysql process: " << *err;
 		}
 	}
-	std::move(mDaemon).wait();
+	std::move(mDaemon).wait(defaultLoopMinimumDuration() * 6);
 	mSession.reset();
 	mConnectionPool.at(0).close();
 }

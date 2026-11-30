@@ -67,6 +67,10 @@ public:
 		return mDatadir.path();
 	}
 
+	[[nodiscard]] std::filesystem::path getTmpdirPath() const {
+		return mTmpdir.path();
+	}
+
 private:
 	constexpr static char kSocketFile[] = "/mysql.sock";
 
@@ -78,6 +82,8 @@ private:
 
 	std::unique_ptr<DbServerConfigurer> mConfigurer;
 	TmpDir mDatadir; // Mysql mandatory data directory, cleaned up if the tester didn't crash
+	TmpDir mTmpdir; // Mysql temporary tables directory. Instances must not share it: on startup a Mysql
+	                // server deletes the temporary tables it finds there, even those in use by other instances.
 	process::Process mDaemon;
 	mutable std::future<void> mReady;
 	soci::connection_pool mConnectionPool{1};

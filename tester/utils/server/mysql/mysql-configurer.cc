@@ -60,6 +60,7 @@ std::vector<std::string> MysqlConfigurer::getExecArgs() {
 	                         }());
 	return {
 	    "--innodb_undo_directory=" + undoDirPath.string(),
+	    "--tmpdir=" + mServer.getTmpdirPath().string(),
 	};
 }
 

@@ -27,6 +27,7 @@ class MariaDbConfigurer : public DbServerConfigurer {
 public:
 	using DbServerConfigurer::DbServerConfigurer;
 	process::Process initialSetup(const std::string& dataDirArg) override;
+	std::vector<std::string> getExecArgs() override;
 };
 
 } // namespace flexisip::tester
