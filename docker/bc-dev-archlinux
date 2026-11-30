@@ -1,5 +1,5 @@
 ###############################################################################
-# Dockerfile used to make gitlab.linphone.org:4567/bc/public/flexisip/bc-dev-archlinux:20261126_switch_to_valkey
+# Dockerfile used to make gitlab.linphone.org:4567/bc/public/flexisip/bc-dev-archlinux:20261130_add_missing_dependencies
 ###############################################################################
 
 FROM archlinux:base
@@ -17,6 +17,7 @@ ENV SHELL=/bin/bash
 RUN pacman --noconfirm --noprogressbar --sync --refresh --sysupgrade \
   # Install development tools
  && pacman --noconfirm --noprogressbar --sync \
+        avahi \
         ccache \
         clang \
         cmake \
@@ -31,6 +32,8 @@ RUN pacman --noconfirm --noprogressbar --sync --refresh --sysupgrade \
         python-pystache \
         python-six \
         sudo \
+        texlive-basic \
+        texlive-latex \
         locate \
         yasm \
   # Install Flexisip dependencies

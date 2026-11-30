@@ -39,6 +39,18 @@ job-archlinux-ninja-clang:
     - .archlinux-image-variables
     - .rules-dev
 
+job-archlinux-all-features:
+  extends:
+    - .job-ninja-clang
+    - .archlinux-image-variables
+    - .rules-manual  # ⚠ See `rules.yml`, override .job-linux-build-nightly rules
+  dependencies: []
+  script:
+    - export CMAKE_BUILD_PARALLEL_LEVEL=$NINJA_JOBS
+    - mkdir build && cd build
+    - cmake --preset all -G $CMAKE_GENERATOR ..
+    - cmake --build .
+
 #################################################
 # UNIT TESTS
 #################################################

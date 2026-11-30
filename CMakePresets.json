@@ -59,23 +59,35 @@
     },
     {
       "name": "debug",
-      "displayName": "Debug with all features",
-      "description": "Debug build with all features enabled",
+      "displayName": "Debug with all commonly used features",
+      "description": "Debug build with all commonly used features enabled",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "ENABLE_B2BUA": "ON",
-        "ENABLE_REGEVENT": "ON",
         "ENABLE_EXTERNAL_AUTH_PLUGIN": "ON",
         "ENABLE_G729": "ON",
-        "ENABLE_MDNS": "ON",
         "ENABLE_OPENID_CONNECT": "ON",
         "ENABLE_PRESENCE": "ON",
         "ENABLE_REDIS": "ON",
+        "ENABLE_REGEVENT": "ON",
         "ENABLE_SNMP": "ON",
         "ENABLE_SOCI": "ON",
         "ENABLE_SOCI_POSTGRESQL_BACKEND": "ON",
         "ENABLE_TRANSCODER": "ON",
-        "ENABLE_VOICEMAIL": "ON"
+        "ENABLE_VOICEMAIL": "ON",
+        "ENABLE_COVERAGE": "OFF",
+        "ENABLE_DATEHANDLER": "OFF",
+        "ENABLE_LIBLINPHONE_TESTER": "OFF",
+        "ENABLE_MDNS": "OFF",
+        "ENABLE_MONOTONIC_CLOCK_REGISTRATIONS": "OFF",
+        "ENABLE_PDFDOC": "OFF",
+        "ENABLE_RECOVERY_FOR_UBSAN": "OFF",
+        "ENABLE_SANITIZERS": "OFF",
+        "ENABLE_SPECIFIC_FEATURES": "OFF",
+        "ENABLE_SUBMODULES_UBSAN": "OFF",
+        "ENABLE_UNIT_TESTS": "OFF",
+        "INTERNAL_JSONCPP": "OFF",
+        "INTERNAL_LIBHIREDIS": "OFF"
       }
     },
     {
@@ -96,6 +108,25 @@
       "cacheVariables": {
         "ENABLE_SANITIZERS": "ON",
         "ENABLE_UNIT_TESTS": "ON"
+      }
+    },
+    {
+      "name": "all",
+      "displayName": "Enable all features",
+      "description": "Build with all features enabled",
+      "inherits": "tests-with-sanitizer",
+      "cacheVariables": {
+        "ENABLE_COVERAGE": "ON",
+        "ENABLE_DATEHANDLER": "ON",
+        "ENABLE_LIBLINPHONE_TESTER": "ON",
+        "ENABLE_MDNS": "ON",
+        "ENABLE_MONOTONIC_CLOCK_REGISTRATIONS": "ON",
+        "ENABLE_PDFDOC": "ON",
+        "ENABLE_RECOVERY_FOR_UBSAN": "ON",
+        "ENABLE_SPECIFIC_FEATURES": "ON",
+        "ENABLE_SUBMODULES_UBSAN": "ON",
+        "INTERNAL_JSONCPP": "ON",
+        "INTERNAL_LIBHIREDIS": "ON"
       }
     }
   ]
