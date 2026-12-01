@@ -829,6 +829,7 @@ TestSuite kSuite{
         CLASSY_TEST(noDiversionAfterCancel),
         CLASSY_TEST(callContinuesWhenFamRequestTimesOut),
     },
+    SuiteDuration::Medium,
     Hooks()
         .beforeSuite([] {
 	        kSuiteDir.emplace(kSuite.getName());

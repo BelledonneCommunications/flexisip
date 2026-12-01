@@ -91,8 +91,14 @@ auto _ = [] {
 	static test_t tests[] = {
 	    TEST_NO_TAG_AUTO_NAMED(test_sofia_driven_signal_handler),
 	};
-	static test_suite_t suite{"SofiaDrivenSignalHandler",       NULL, NULL, NULL, NULL,
-	                          sizeof(tests) / sizeof(tests[0]), tests};
+	static test_suite_t suite{"SofiaDrivenSignalHandler",
+	                          NULL,
+	                          NULL,
+	                          NULL,
+	                          NULL,
+	                          sizeof(tests) / sizeof(tests[0]),
+	                          tests,
+	                          ::flexisip::tester::getAverageTime(::flexisip::tester::SuiteDuration::Short)};
 	bc_tester_add_suite(&suite);
 	return nullptr;
 }();

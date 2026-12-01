@@ -1026,7 +1026,8 @@ TestSuite
           makeTest<ExternalPushServerSelection>("ExternalPushServerSelection"),
           makeTest<OnPushSentToTagParameterAdded>("To tag parameter added when OnPushSent is triggered"),
           makeTest<OnPushSentToTagParameterNotAdded>("To tag parameter not added when OnPushSent is triggered"),
-      });
+      },
+      SuiteDuration::Medium);
 } // namespace
 } // namespace tester
 } // namespace flexisip

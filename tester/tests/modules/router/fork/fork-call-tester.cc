@@ -1179,6 +1179,7 @@ std::vector<test_t> getNoMediaRelayTestList() {
 TestSuite _{
     "ForkCallContext",
     getNoMediaRelayTestList(),
+    SuiteDuration::Medium,
     Hooks().beforeSuite([] {
 	    sDefaultConfig.insert_or_assign("module::MediaRelay/enabled", "false");
 	    return 0;
@@ -1188,6 +1189,7 @@ TestSuite _{
 TestSuite __{
     "ForkCallContextWithMediaRelay",
     sTestList,
+    SuiteDuration::Medium,
     Hooks().beforeSuite([] {
 	    sDefaultConfig.insert_or_assign("module::MediaRelay/enabled", "true");
 	    return 0;

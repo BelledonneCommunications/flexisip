@@ -655,6 +655,7 @@ TestSuite _{
         CLASSY_TEST(customNoContactReturnCodeExpiredInternal),
         CLASSY_TEST(customNoContactReturnCodeExpiredRedis),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

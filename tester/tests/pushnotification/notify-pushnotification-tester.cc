@@ -287,7 +287,8 @@ TestSuite _("Push-notification on Notify",
                 CLASSY_TEST(PushOnNotifyMessageSummary<Android>),
                 CLASSY_TEST(PushOnNotifyMessageSummary<Ios>),
                 CLASSY_TEST(PushOnNotifyMessageSummary<IosCustomMwi>),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 
 } // namespace tester

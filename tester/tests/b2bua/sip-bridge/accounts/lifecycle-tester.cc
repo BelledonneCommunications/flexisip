@@ -31,9 +31,9 @@
 #include "utils/server/b2bua-and-proxy-server.hh"
 #include "utils/server/proxy-server.hh"
 #include "utils/string-formatter.hh"
-#include "utils/tmp-dir.hh"
 #include "utils/test-patterns/test.hh"
 #include "utils/test-suite.hh"
+#include "utils/tmp-dir.hh"
 
 #include "../helpers.hh"
 
@@ -208,6 +208,7 @@ TestSuite _{
         CLASSY_TEST(disableAccountsUnregistrationOnServerShutdown),
         CLASSY_TEST(callRelease),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

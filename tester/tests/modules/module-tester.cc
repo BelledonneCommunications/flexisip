@@ -75,6 +75,7 @@ void errorOnMoveEvent() {
 TestSuite _("Module",
             {
                 CLASSY_TEST(errorOnMoveEvent),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 } // namespace flexisip::tester

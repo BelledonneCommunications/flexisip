@@ -61,6 +61,18 @@ private:
 	test_function_t mAfterEach = nullptr;
 };
 
+enum class SuiteDuration { Short, Medium, Long };
+inline int getAverageTime(SuiteDuration duration) {
+	switch (duration) {
+		case SuiteDuration::Short:
+			return 1000; // ~ 1 second
+		case SuiteDuration::Medium:
+			return 20000; // ~ 20 seconds
+		case SuiteDuration::Long:
+			return 60000; // ~ 60 seconds
+	}
+	return 0;
+};
 /**
  * Instances of this class automatically register to BCUnit on construction and MUST have static lifetimes.
  * I.e. This class is intended to be instanced as a static variable in each test-file to streamline the registration of
@@ -68,7 +80,7 @@ private:
  */
 class TestSuite {
 public:
-	TestSuite(const char* name, std::vector<test_t>&& tests, const Hooks& hooks = {})
+	TestSuite(const char* name, std::vector<test_t>&& tests, const SuiteDuration duration, const Hooks& hooks = {})
 	    : mTests(std::move(tests)), mSuite{
 	                                    .name = name,
 	                                    .before_all = hooks.mBeforeAll,
@@ -77,13 +89,13 @@ public:
 	                                    .after_each = hooks.mAfterEach,
 	                                    .nb_tests = int(mTests.size()),
 	                                    .tests = mTests.data(),
+	                                    .average_time = getAverageTime(duration),
 	                                } {
 		bc_tester_add_suite(&mSuite);
 	}
 
-	TestSuite(const char* name, const std::vector<test_t>& tests, const Hooks& hooks = {})
-	    : TestSuite(name, std::vector(tests), hooks) {
-	}
+	TestSuite(const char* name, const std::vector<test_t>& tests, const SuiteDuration duration, const Hooks& hooks = {})
+	    : TestSuite(name, std::vector(tests), duration, hooks) {}
 
 	const char* getName() const {
 		return mSuite.name;
@@ -95,8 +107,7 @@ public:
 	 */
 	class Disabled {
 	public:
-		Disabled(const char*, std::vector<test_t>&&, const Hooks& = {}) {
-		}
+		Disabled(const char*, std::vector<test_t>&&, const Hooks& = {}) {}
 	};
 
 private:

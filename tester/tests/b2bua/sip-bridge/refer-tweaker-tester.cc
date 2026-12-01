@@ -160,6 +160,7 @@ TestSuite _{
         CLASSY_TEST(everyIncomingFieldResolvesToTheReferToTarget),
         CLASSY_TEST(unknownTokenIsRejectedAtConstruction),
     },
+    SuiteDuration::Short,
     Hooks{}.beforeEach([] { sSuite = make_shared<SuiteHelper>(); }).afterEach([] { sSuite.reset(); }),
 };
 

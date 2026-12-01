@@ -115,6 +115,7 @@ namespace {
 TestSuite _{
     "HttpUrl",
     {CLASSY_TEST(parsingUrl), CLASSY_TEST(changeUrlPath)},
+    SuiteDuration::Short,
 };
 }
 } // namespace flexisip::tester

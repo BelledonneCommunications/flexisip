@@ -948,6 +948,7 @@ TestSuite _{
         CLASSY_TEST(globalTestDatabaseDeleted),
         CLASSY_TEST(globalOrderTest),
     },
+    SuiteDuration::Short,
     Hooks()
         .beforeSuite([] {
 	        sDbServer.emplace();

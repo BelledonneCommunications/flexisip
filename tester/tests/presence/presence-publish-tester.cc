@@ -132,7 +132,8 @@ protected:
    <basic>open</basic>
    <pidfonline:online/>
   </status>
-  <contact priority="0.42">sip:test@127.0.0.1:)xml" + mPublisherPort + R"xml(</contact>
+  <contact priority="0.42">sip:test@127.0.0.1:)xml" +
+		       mPublisherPort + R"xml(</contact>
   <timestamp>2023-04-07T07:34:48Z</timestamp>
  </tuple>
 </presence>)xml";
@@ -141,8 +142,8 @@ protected:
 	void assertAfterPublish() override {
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"mg0g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.42\">sip:test@127.0.0.1:" + mPublisherPort + "</contact>") !=
-		               std::string::npos);
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.42\">sip:test@127.0.0.1:" + mPublisherPort +
+		                                        "</contact>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T07:34:48Z</timestamp>") != std::string::npos);
 
 		// Two presentity with two default element, 1 element for publish
@@ -178,8 +179,8 @@ protected:
 	void assertAfterPublish() override {
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"mg0g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.42\">sip:test@127.0.0.1:" + mPublisherPort + "</contact>") !=
-		               std::string::npos);
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.42\">sip:test@127.0.0.1:" + mPublisherPort +
+		                                        "</contact>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T07:34:48Z</timestamp>") != std::string::npos);
 
 		// 4 presentity (one with user=phone and one without for each) with only two default element (only subscribed
@@ -242,7 +243,8 @@ protected:
    <basic>open</basic>
    <pidfonline:online/>
   </status>
-  <contact priority="0.5">sip:test@127.0.0.1:)xml" + mPublisherPort + R"xml(</contact>
+  <contact priority="0.5">sip:test@127.0.0.1:)xml" +
+		       mPublisherPort + R"xml(</contact>
   <timestamp>2023-04-07T07:34:48Z</timestamp>
  </tuple>
  <dm:person id="axv3-v">
@@ -257,8 +259,8 @@ protected:
 	void assertAfterPublish() override {
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"mg0g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.5\">sip:test@127.0.0.1:" + mPublisherPort + "</contact>") !=
-		               std::string::npos);
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.5\">sip:test@127.0.0.1:" + mPublisherPort +
+		                                        "</contact>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T07:34:48Z</timestamp>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<p1:person") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<p2:away/>") != std::string::npos);
@@ -297,7 +299,8 @@ protected:
    <basic>open</basic>
    <pidfonline:online/>
   </status>
-  <contact priority="0.8">sip:test@127.0.0.2:)xml" + mPublisherPort + R"xml(</contact>
+  <contact priority="0.8">sip:test@127.0.0.2:)xml" +
+		       mPublisherPort + R"xml(</contact>
   <timestamp>2023-04-07T08:34:48Z</timestamp>
  </tuple>
  <dm:person id="bns4-v">
@@ -312,13 +315,13 @@ protected:
 	void assertAfterPublish2() override {
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"mg0g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.5\">sip:test@127.0.0.1:" + mPublisherPort + "</contact>") !=
-		               std::string::npos);
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.5\">sip:test@127.0.0.1:" + mPublisherPort +
+		                                        "</contact>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T07:34:48Z</timestamp>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"sx1g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.8\">sip:test@127.0.0.2:" + mPublisherPort + "</contact>") !=
-		               std::string::npos);
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.8\">sip:test@127.0.0.2:" + mPublisherPort +
+		                                        "</contact>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T08:34:48Z</timestamp>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<p1:person") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<p2:away/>") != std::string::npos);
@@ -358,7 +361,8 @@ protected:
    <basic>open</basic>
    <pidfonline:online/>
   </status>
-  <contact priority="0.8">sip:test@127.0.0.2:)xml" + mPublisherPort + R"xml(</contact>
+  <contact priority="0.8">sip:test@127.0.0.2:)xml" +
+		       mPublisherPort + R"xml(</contact>
   <timestamp>2023-04-07T08:34:48Z</timestamp>
  </tuple>
  <dm:person id="bns4-v">
@@ -373,13 +377,13 @@ protected:
 	void assertAfterPublish2() override {
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"mg0g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.5\">sip:test@127.0.0.1:" + mPublisherPort + "</contact>") !=
-		               std::string::npos);
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.5\">sip:test@127.0.0.1:" + mPublisherPort +
+		                                        "</contact>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T07:34:48Z</timestamp>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"sx1g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.8\">sip:test@127.0.0.2:" + mPublisherPort + "</contact>") !=
-		               std::string::npos);
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.8\">sip:test@127.0.0.2:" + mPublisherPort +
+		                                        "</contact>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T08:34:48Z</timestamp>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<p1:person") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<p2:away/>") != std::string::npos);
@@ -432,7 +436,8 @@ protected:
    <basic>open</basic>
    <pidfonline:online/>
   </status>
-  <contact priority="0.8">sip:test@127.0.0.2:)xml" + mPublisherPort + R"xml(</contact>
+  <contact priority="0.8">sip:test@127.0.0.2:)xml" +
+		       mPublisherPort + R"xml(</contact>
   <timestamp>2023-04-07T08:34:48Z</timestamp>
  </tuple>
  <dm:person id="bns4-v">
@@ -447,8 +452,8 @@ protected:
 	void assertAfterPublish2() override {
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("tuple id=\"sx1g2-\">") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<basic>open</basic>") != std::string::npos);
-		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.8\">sip:test@127.0.0.2:" + mPublisherPort + "</contact>") !=
-		               std::string::npos);
+		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<contact priority=\"0.8\">sip:test@127.0.0.2:" + mPublisherPort +
+		                                        "</contact>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<timestamp>2023-04-07T08:34:48Z</timestamp>") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<p1:person") != std::string::npos);
 		BC_ASSERT_TRUE(mNotifiesBodyConcat.find("<p2:away/>") != std::string::npos);
@@ -472,7 +477,8 @@ TestSuite _("PublishPresence",
                 CLASSY_TEST(DoubleAwayDateBeforePublish),
                 CLASSY_TEST(DoubleAwayDateBeforePublishNoLegacySupport),
                 CLASSY_TEST(SipIfMatch),
-            });
+            },
+            SuiteDuration::Medium);
 
 /**
  * /!\ WARNING /!\

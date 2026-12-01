@@ -44,7 +44,9 @@ void databaseCreation() {
 	const auto connection = sDbServer->connectionString();
 
 	// First, test the database creation from nothing.
-	{ const ForkMessageContextSociRepository repo{backend, connection, poolSize}; }
+	{
+		const ForkMessageContextSociRepository repo{backend, connection, poolSize};
+	}
 
 	// Then, test the content of the database and that migration steps are not throwing any error.
 	const ForkMessageContextSociRepository repo{backend, connection, poolSize};
@@ -73,6 +75,7 @@ TestSuite _{
     {
         CLASSY_TEST(databaseCreation),
     },
+    SuiteDuration::Short,
     Hooks{}
         .beforeSuite([] {
 	        sDbServer.emplace();

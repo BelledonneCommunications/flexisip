@@ -434,6 +434,7 @@ TestSuite _{
         CLASSY_TEST(oneConnectionPerAccount<false>),
         CLASSY_TEST(oneConnectionPerAccount<true>),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

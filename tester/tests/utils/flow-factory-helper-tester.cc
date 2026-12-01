@@ -191,7 +191,8 @@ TestSuite _("FlowFactory::Helper",
                 TEST_NO_TAG_AUTO_NAMED(readSocketAddressFromRawTokenIPV4),
                 TEST_NO_TAG_AUTO_NAMED(readSocketAddressFromRawTokenIPV6),
                 TEST_NO_TAG_AUTO_NAMED(readSocketAddressFromRawTokenWithWrongSize),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 
 } // namespace flexisip::tester

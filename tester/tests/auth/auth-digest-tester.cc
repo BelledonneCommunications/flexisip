@@ -888,5 +888,6 @@ TestSuite _{
         CLASSY_TEST(registerWithRealmLessAuthorizationHeaderOnly),
         CLASSY_TEST(messageWithRealmLessProxyAuthorizationHeader),
     },
+    SuiteDuration::Short,
 };
 } // namespace

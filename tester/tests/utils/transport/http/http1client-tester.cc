@@ -100,5 +100,6 @@ const TestSuite kSuite{
         CLASSY_TEST(getHighVolumeData),
         CLASSY_TEST(callbackOnFailure),
     },
+    SuiteDuration::Short,
 };
 } // namespace

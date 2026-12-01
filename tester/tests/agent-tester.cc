@@ -155,10 +155,10 @@ protected:
 	template <typename T>
 	TransportConfig(T&& protoName) : mProtoName{std::forward<T>(protoName)} {}
 
-	string mHost{"127.0.0.1"};                       /**< Listening address of the Agent */
+	string mHost{"127.0.0.1"};               /**< Listening address of the Agent */
 	string mPort{to_string(pickFreePort())}; /**< Listening port of the Agent */
-	string mProtoName;         /**< String that describe the protocol used for the test ('TCP' or 'TLS'). */
-	bool mUseOutbound{true};   /**< Place 'Supported: outbound' header in the REGISTER request. */
+	string mProtoName;       /**< String that describe the protocol used for the test ('TCP' or 'TLS'). */
+	bool mUseOutbound{true}; /**< Place 'Supported: outbound' header in the REGISTER request. */
 };
 
 /**
@@ -443,8 +443,7 @@ private:
 	// Private attributes
 	static constexpr auto kDomain = "sip.example.org";
 
-	const std::string mProxyURI{
-	    "sip:"s + kDomain + ":" + to_string(pickFreePort()) + ";maddr=127.0.0.1;transport=tcp"};
+	const std::string mProxyURI{"sip:"s + kDomain + ":" + to_string(pickFreePort()) + ";maddr=127.0.0.1;transport=tcp"};
 };
 
 void proxyDoesNotStartWithInvalidCertificates() {
@@ -603,6 +602,7 @@ TestSuite _{
         CLASSY_TEST(invalidNetworkParameterUsage),
         CLASSY_TEST(validNetworkParameterUsage),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

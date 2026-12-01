@@ -120,6 +120,7 @@ auto _ = TestSuite{
     {
         CLASSY_TEST(transcoderAddsSupportedCodecsInSdp),
     },
+    SuiteDuration::Short,
 };
 } // namespace
 } // namespace flexisip::tester

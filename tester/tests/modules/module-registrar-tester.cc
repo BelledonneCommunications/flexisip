@@ -252,7 +252,8 @@ TestSuite _("RegistrarModule",
                 CLASSY_TEST(regOnResponseContactCleaningNoGruu),
                 CLASSY_TEST(registerFromUnmanagedDomainIsPassedThrough),
                 CLASSY_TEST(regOnResponseUniqueIdParamsAreKept),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 

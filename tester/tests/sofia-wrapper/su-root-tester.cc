@@ -46,6 +46,7 @@ TestSuite _{"SuRoot",
             {
                 CLASSY_TEST(addToMainLoopNeverCall),
                 CLASSY_TEST(addToMainLoopCbCall),
-            }};
+            },
+            SuiteDuration::Short};
 } // namespace
 } // namespace flexisip::tester

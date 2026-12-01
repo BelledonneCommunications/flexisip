@@ -32,9 +32,9 @@
 #include "utils/server/b2bua-and-proxy-server.hh"
 #include "utils/server/proxy-server.hh"
 #include "utils/temp-file.hh"
-#include "utils/tmp-dir.hh"
 #include "utils/test-patterns/test.hh"
 #include "utils/test-suite.hh"
+#include "utils/tmp-dir.hh"
 
 using namespace linphone;
 
@@ -166,7 +166,7 @@ void maxCallDuration() {
          "name": "Max call duration test provider",
          "pattern": "sip:.*",
          "outboundProxy": "<sip:127.0.0.1:)"
-	                            << proxy.getFirstPort() << R"(;transport=tcp>",
+	                        << proxy.getFirstPort() << R"(;transport=tcp>",
          "maxCallsPerLine": 682,
          "accounts": [
             {"uri": "sip:max-call-duration@sip.provider1.com"}
@@ -212,6 +212,7 @@ TestSuite _{
         CLASSY_TEST(overrideSpecialOptions),
         CLASSY_TEST(maxCallDuration),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

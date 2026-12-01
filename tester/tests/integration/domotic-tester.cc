@@ -152,6 +152,7 @@ void localAndPublicProxies() {
 TestSuite _("Domotic",
             {
                 CLASSY_TEST(localAndPublicProxies),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 } // namespace flexisip::tester

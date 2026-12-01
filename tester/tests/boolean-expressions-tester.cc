@@ -338,6 +338,7 @@ TestSuite _{
         CLASSY_TEST(invalidExpressions),
         CLASSY_TEST(conditionalRouteMap),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

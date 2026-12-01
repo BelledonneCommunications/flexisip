@@ -550,6 +550,7 @@ const TestSuite kSuite{
         CLASSY_TEST(rejectRequestOnTimeout),
         CLASSY_TEST(multidomain::bearerAuthWithDomainsConfiguration),
     },
+    SuiteDuration::Short,
     Hooks()
         .beforeSuite([]() {
 	        auto dir = TmpDir(kSuite.getName());

@@ -91,6 +91,7 @@ const TestSuite _{
         CLASSY_TEST(pickFreePortThrowsWhenSocketCreationFails),
         CLASSY_TEST(reservedPortThrowsWhenSocketCreationFails),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

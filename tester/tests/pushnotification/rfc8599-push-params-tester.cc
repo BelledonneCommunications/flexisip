@@ -75,7 +75,8 @@ namespace {
 TestSuite _("RFC8599PushParams unit tests",
             {
                 CLASSY_TEST(setFromLegacyParamsTest),
-            });
+            },
+            SuiteDuration::Short);
 
 }
 } // namespace flexisip::tester

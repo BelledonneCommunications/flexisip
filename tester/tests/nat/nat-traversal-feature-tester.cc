@@ -369,6 +369,7 @@ TestSuite _{
         CLASSY_TEST(FlowToken::noNeedForNatHelperOnCall),
         CLASSY_TEST(FlowToken::makeCall),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

@@ -78,6 +78,7 @@ TestSuite _("FlowFactory",
                 TEST_NO_TAG_AUTO_NAMED(tokenIsValidWrongTransportProtocol),
                 TEST_NO_TAG_AUTO_NAMED(tokenIsValidWrongHashIPV4),
                 TEST_NO_TAG_AUTO_NAMED(tokenIsValidWrongHashIPV6),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 } // namespace flexisip::tester

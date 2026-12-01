@@ -216,6 +216,7 @@ const TestSuite kSuite = {
         CLASSY_TEST(bearer_config::missingOrWrongTypeRequiredFields),
         CLASSY_TEST(bearer_config::wrongTypeOptionalFields),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

@@ -489,6 +489,7 @@ TestSuite _{
         CLASSY_TEST(serializeValidContactWithoutOptionalAttributes),
         CLASSY_TEST(serializeValidContactWithMultipleDevices),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

@@ -61,12 +61,13 @@ void flexiApiPushTest() {
 
 	PnsMock mock;
 	BC_HARD_ASSERT_TRUE(mock.serve(200, "ok", reqBodyPattern, expectedResult == pn_tester::Timeout));
-	GenericHttp2Client genericHttp2Client{HttpUrl("https://127.0.0.1:" + mock.getPort() + "/flexiapi/push_notification"),
-	                                      "api-key",
-	                                      FlexiApiBodyGenerationFunc,
-	                                      *root,
-	                                      nullptr,
-	                                      nullptr};
+	GenericHttp2Client genericHttp2Client{
+	    HttpUrl("https://127.0.0.1:" + mock.getPort() + "/flexiapi/push_notification"),
+	    "api-key",
+	    FlexiApiBodyGenerationFunc,
+	    *root,
+	    nullptr,
+	    nullptr};
 
 	startGenericPushTest<expectedResult>(root, PushType::VoIP, pushInfo, mock, genericHttp2Client);
 }
@@ -77,5 +78,6 @@ TestSuite _{
         CLASSY_TEST(flexiApiPushTest<Success>),
         CLASSY_TEST(flexiApiPushTest<Timeout>),
     },
+    SuiteDuration::Short,
 };
 } // namespace flexisip::pushnotification::pn_tester

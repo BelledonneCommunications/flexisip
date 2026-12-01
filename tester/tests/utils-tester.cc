@@ -274,6 +274,7 @@ TestSuite _("Utils",
                 CLASSY_TEST(random_utils::boolean),
                 CLASSY_TEST(random_utils::real),
                 CLASSY_TEST(random_utils::string),
-            });
+            },
+            SuiteDuration::Short);
 }
 } // namespace flexisip::tester

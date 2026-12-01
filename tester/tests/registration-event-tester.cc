@@ -702,6 +702,7 @@ TestSuite _{
         CLASSY_TEST(transportInitialization),
         CLASSY_TEST(multipleSubscribersWithRedisPublish),
     },
+    SuiteDuration::Short,
 };
 
 }

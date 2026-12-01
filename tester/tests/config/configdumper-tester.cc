@@ -131,7 +131,8 @@ TestSuite _("ConfigDumper",
                 CLASSY_TEST(shouldDumpStandardParameter),
                 CLASSY_TEST(shouldDumpDeprecatedParameter),
                 CLASSY_TEST(shouldDumpDeprecatedParameterWithValue),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 } // namespace flexisip::tester

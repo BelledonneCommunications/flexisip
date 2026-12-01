@@ -87,6 +87,7 @@ TestSuite _{
     {
         CLASSY_TEST(forcedAudioCodec),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

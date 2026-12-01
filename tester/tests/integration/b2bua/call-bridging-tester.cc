@@ -362,6 +362,7 @@ TestSuite _{
         CLASSY_TEST(bridgingTCPFlexisipUDPExternal),
         CLASSY_TEST(bridgingUDPFlexisipTCPExternal),
     },
+    SuiteDuration::Medium,
 };
 
 } // namespace

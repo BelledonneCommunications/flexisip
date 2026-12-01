@@ -221,6 +221,7 @@ TestSuite _{
         CLASSY_TEST(allValidTokensInSourceTemplate),
         CLASSY_TEST(invalidTokenInSource),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

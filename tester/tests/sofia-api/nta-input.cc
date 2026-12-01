@@ -410,6 +410,7 @@ TestSuite _{
         CLASSY_TEST(updateTlsWithExpiredCertificate),
         CLASSY_TEST(updateTlsCertificateNoIpSpecified),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

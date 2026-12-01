@@ -50,6 +50,7 @@ add_executable(flexisip_tester
 	modules/contact-route-inserter/contact-masquerader-tester.cc
 	modules/contact-route-inserter/module-contact-route-inserter-tester.cc
 	modules/mediarelay-tester.cc
+	modules/module-tester.cc
 	modules/module-dos-tester.cc
 	modules/module-forward-tester.cc
 	modules/module-info-tester.cc
@@ -93,6 +94,7 @@ add_executable(flexisip_tester
 	sofia-wrapper/su/home-tester.cc
 	sofia-wrapper/sip-header-tester.cc
 	sofia-wrapper/su-root-tester.cc
+	sofia-wrapper/timer-tester.cc
 	spaces-store/spaces-store-tester.cc
 	spaces-store/spaces/fam-spaces-data-tester.cc
 	spaces-store/spaces/file-spaces-data-tester.cc

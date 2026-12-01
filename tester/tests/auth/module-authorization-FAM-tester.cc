@@ -154,5 +154,6 @@ const TestSuite kSuite{"AuthorizationWithFAM",
                        {
                            CLASSY_TEST(dynamicDomainLoading),
                            CLASSY_TEST(legacyDynamicDomainLoading),
-                       }};
+                       },
+                       SuiteDuration::Short};
 } // namespace

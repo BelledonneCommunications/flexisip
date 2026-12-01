@@ -250,6 +250,7 @@ TestSuite _{
         CLASSY_TEST(beforeSendCallbacks),
         CLASSY_TEST(resilienceToNetworkErrorOnCancel),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

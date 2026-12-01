@@ -275,6 +275,7 @@ const TestSuite _{
         CLASSY_TEST(nominalUpdateSqlTest),
         CLASSY_TEST(updateSqlTestDeletion),
     },
+    SuiteDuration::Short,
     Hooks().afterSuite([] {
 	    sSuiteScope.reset();
 	    return 0;
@@ -369,6 +370,7 @@ const TestSuite _{
         CLASSY_TEST(failureDueToWrongColumnType),
         CLASSY_TEST(failureDueToWrongColumnName),
     },
+    SuiteDuration::Short,
     Hooks{}
         .beforeSuite([] {
 	        sBackend = make_shared<SqLite3Backend>();

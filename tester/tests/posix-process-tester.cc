@@ -82,7 +82,8 @@ TestSuite _("PosixProcess",
             {
                 TEST_NO_TAG_AUTO_NAMED(smoke_test),
                 TEST_NO_TAG_AUTO_NAMED(test_echo_stdin_to_stdout),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 } // namespace tester
 } // namespace flexisip

@@ -786,6 +786,7 @@ TestSuite _(
                     run<SubsequentUnsubscribeSubscribeTest<DbImplementation::Redis>>),
         TEST_NO_TAG("Registrations with Redis backend", run<RegistrarTester>),
     },
+    SuiteDuration::Short,
     Hooks().beforeSuite([]() noexcept {
 	    flexisip::ContactKey::sRandom.mEngine.seed(tester::random::seed());
 	    return 0;

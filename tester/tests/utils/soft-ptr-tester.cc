@@ -108,6 +108,7 @@ TestSuite _("SoftPtr",
                 CLASSY_TEST(fromUnique),
                 CLASSY_TEST(fromShared),
                 CLASSY_TEST(fromObjectLivingLongEnough),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 } // namespace flexisip::tester

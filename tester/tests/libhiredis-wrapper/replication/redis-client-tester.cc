@@ -129,7 +129,8 @@ void autoReconnectToMaster() {
 TestSuite _("redis::async::RedisClient",
             {
                 CLASSY_TEST(autoReconnectToMaster),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 

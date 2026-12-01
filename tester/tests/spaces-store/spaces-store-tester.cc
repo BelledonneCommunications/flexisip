@@ -472,5 +472,6 @@ const TestSuite kSuite = {
         CLASSY_TEST(createSpacesStoreWithFlexiapi),
         CLASSY_TEST(spacesObserver),
     },
+    SuiteDuration::Short,
 };
 } // namespace

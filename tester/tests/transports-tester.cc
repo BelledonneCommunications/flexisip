@@ -91,6 +91,7 @@ TestSuite _("transports",
             {
                 CLASSY_TEST(mandatoryCertificatesForServer),
                 CLASSY_TEST(clientTransport),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 } // namespace flexisip::tester

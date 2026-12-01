@@ -424,6 +424,7 @@ TestSuite _{
         CLASSY_TEST(transportInitialization),
         CLASSY_TEST(answerCallThenHangUpBeforeAnnounce),
     },
+    SuiteDuration::Short,
 };
 } // namespace
 } // namespace flexisip::tester

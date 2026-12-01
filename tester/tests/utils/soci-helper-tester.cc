@@ -94,6 +94,7 @@ TestSuite _{
         CLASSY_TEST(successfulQueryExecution),
         CLASSY_TEST(errorInSqlQuery),
     },
+    SuiteDuration::Short,
     Hooks{}
         .beforeSuite([] {
 	        sBackend = make_shared<SqLite3Backend>();
@@ -174,6 +175,7 @@ TestSuite _{
         CLASSY_TEST(databaseBecomesUnavailableDuringExecution),
         CLASSY_TEST(retryableError),
     },
+    SuiteDuration::Short,
     Hooks{}
         .beforeSuite([] {
 	        sBackend = make_shared<MySqlBackend>();

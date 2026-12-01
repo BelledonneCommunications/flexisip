@@ -264,5 +264,6 @@ TestSuite _("AuthDomains",
                 CLASSY_TEST(rejectUnauthInviteOfAToB),
                 CLASSY_TEST(rejectUnauthSubscribeOfAToB),
                 CLASSY_TEST(rejectUnauthOptionsOfAToB),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace

@@ -721,7 +721,8 @@ TestSuite _("FlexiStatsClientUnitTests",
                 CLASSY_TEST(conferenceAddParticipantEventTest),
                 CLASSY_TEST(conferenceAddParticipantDeviceEventTest),
                 CLASSY_TEST(conferenceMultiTest),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 
 } // namespace tester::http_mock

@@ -515,6 +515,7 @@ TestSuite _{
         CLASSY_TEST(timerC::expirationCalleeNonResponsive),
         CLASSY_TEST(timerC::expirationCalleeNonResponsiveWithCancel),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

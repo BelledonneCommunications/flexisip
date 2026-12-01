@@ -102,21 +102,17 @@ void callAndStopMain() {
 	auto dir = TmpDir(__func__);
 	auto confFilePath = dir.path() / "flexisip.conf";
 	auto confFile = ofstream(confFilePath);
-	confFile << "[global]" << '\n'
-	         << "enable-snmp=true" << '\n'
-	         << "transports=sip:127.0.0.1:0" << '\n';
+	confFile << "[global]" << '\n' << "enable-snmp=true" << '\n' << "transports=sip:127.0.0.1:0" << '\n';
 #ifdef ENABLE_PRESENCE
 	confFile << "[presence-server]" << '\n'
 	         << "long-term-enabled=true" << '\n'
 	         << "transports=sip:127.0.0.1:0;transport=tcp" << '\n';
 #endif
 #ifdef ENABLE_REGEVENT
-	confFile << "[regevent-server]" << '\n'
-	         << "transport=sip:127.0.0.1:0;transport=tcp" << '\n';
+	confFile << "[regevent-server]" << '\n' << "transport=sip:127.0.0.1:0;transport=tcp" << '\n';
 #endif
 #ifdef ENABLE_B2BUA
-	confFile << "[b2bua-server]" << '\n'
-	         << "transport=sip:127.0.0.1:0;transport=tcp" << '\n';
+	confFile << "[b2bua-server]" << '\n' << "transport=sip:127.0.0.1:0;transport=tcp" << '\n';
 #endif
 	confFile.close();
 
@@ -178,6 +174,7 @@ TestSuite _{
     {
         CLASSY_TEST(callAndStopMain),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

@@ -132,6 +132,7 @@ TestSuite kSuite{
     {
         CLASSY_TEST(forwardCallOnDeviceRegistration),
     },
+    SuiteDuration::Short,
     Hooks()
         .beforeSuite([] {
 	        kSuiteDir.emplace(kSuite.getName());

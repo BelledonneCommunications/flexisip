@@ -100,6 +100,7 @@ TestSuite _{
     {
         CLASSY_TEST(doNotForwardTest),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

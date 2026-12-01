@@ -478,8 +478,8 @@ static void tlsTimeoutTest() {
 	auto portFuture = portBarrier.get_future();
 	std::promise<void> barrier{};
 	// Start listening on a random port with no response to simulate tls timeout
-	auto listeningSocket =
-	    async(launch::async, [&portBarrier, &barrier]() { ListeningSocket::listenUntil(std::move(portBarrier), barrier); });
+	auto listeningSocket = async(
+	    launch::async, [&portBarrier, &barrier]() { ListeningSocket::listenUntil(std::move(portBarrier), barrier); });
 	FirebaseV1Client::FIREBASE_PORT = to_string(portFuture.get());
 	FirebaseV1Client firebaseClient{
 	    *root, make_shared<FirebaseV1AuthenticationManager>(
@@ -759,6 +759,7 @@ TestSuite _{
         CLASSY_TEST(firebaseV1PushTestOkWithHttpsProxy),
         CLASSY_TEST(applePushTestOkPushkitWithHttpsProxy),
     },
+    SuiteDuration::Medium,
     Hooks()
         .beforeSuite([] {
 	        root = make_unique<sofiasip::SuRoot>();

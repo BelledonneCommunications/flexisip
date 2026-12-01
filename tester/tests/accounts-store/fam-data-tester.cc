@@ -582,6 +582,7 @@ TestSuite kSuite{
         CLASSY_TEST(unknownDisabledTest),
         CLASSY_TEST(requestTimeoutTest),
     },
+    SuiteDuration::Short,
     Hooks()
         .beforeSuite([] {
 	        kSuiteDir.emplace(kSuite.getName());

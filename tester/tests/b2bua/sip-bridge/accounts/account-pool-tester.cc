@@ -611,7 +611,7 @@ public:
 			      });
 		      }
 		      return dbAccounts;
-	      }()){};
+	      }()) {};
 
 	explicit AccountPoolConnectedToRedis(AccountCollection&& accounts,
 	                                     const vector<std::pair<std::string, std::string>>& parameters = {})
@@ -627,7 +627,7 @@ public:
 	               .registrationThrottlingRateMs = registerIntervalMs,
 	           },
 	           std::make_unique<MockAccountLoader>(dbAccounts),
-	           &sRedisServer->params){};
+	           &sRedisServer->params) {};
 
 	auto allAccountsAvailable(BcAssert<>& asserter) {
 		auto result = asserter.iterateUpTo(
@@ -1015,6 +1015,7 @@ const TestSuite _{
         CLASSY_TEST(authInfoDeletionOnAccountRemoval<false>),
         CLASSY_TEST(authInfoDeletionOnAccountRemoval<true>),
     },
+    SuiteDuration::Medium,
 };
 
 const TestSuite SQL{
@@ -1024,6 +1025,7 @@ const TestSuite SQL{
         CLASSY_TEST(emptyNoRedisSqlTest),
         CLASSY_TEST(emptyThenPublishSqlTest),
     },
+    SuiteDuration::Short,
     Hooks()
         .beforeEach([] {
 	        sSqlScope->sql

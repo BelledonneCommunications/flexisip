@@ -108,7 +108,8 @@ void notEnoughRtpPortAndForkCallContext() {
 	// Only 2 ports are given but 4 are needed. A 3-port window on a picked free port keeps the outcome
 	// deterministic while avoiding collisions with other suites.
 	const auto rangeBase = pickFreePort();
-	proxy.setConfigParameter({"module::MediaRelay/sdp-port-range", to_string(rangeBase) + "-" + to_string(rangeBase + 2)});
+	proxy.setConfigParameter(
+	    {"module::MediaRelay/sdp-port-range", to_string(rangeBase) + "-" + to_string(rangeBase + 2)});
 	proxy.start();
 
 	const auto& registrarDb = proxy.getRegistrarDb();
@@ -586,6 +587,7 @@ TestSuite _{
         CLASSY_TEST(run<FindBestBranchNoBranchConsidered>),
         CLASSY_TEST(missingUserInfoInFromOrToHeaderWhenCreatingMessageKindInstance),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

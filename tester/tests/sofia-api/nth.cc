@@ -111,6 +111,7 @@ TestSuite _{
         CLASSY_TEST(nthEngineWithSni<false>),
         CLASSY_TEST(nthClientNameOrServiceNotKnown),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

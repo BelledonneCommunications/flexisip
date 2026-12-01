@@ -260,6 +260,7 @@ TestSuite _{
         CLASSY_TEST(v1ConfigToV2),
         CLASSY_TEST(requiredFields),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

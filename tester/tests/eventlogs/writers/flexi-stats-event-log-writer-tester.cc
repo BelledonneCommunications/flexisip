@@ -515,6 +515,7 @@ TestSuite _{
         CLASSY_TEST(messageSentAndReceived),
         CLASSY_TEST(messageDeviceUnavailable),
     },
+    SuiteDuration::Short,
     Hooks{}
         .beforeSuite([] {
 	        sDbServer.emplace();

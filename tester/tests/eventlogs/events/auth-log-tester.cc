@@ -68,7 +68,8 @@ namespace {
 TestSuite _("AuthLog unit test",
             {
                 CLASSY_TEST(authLogSetOriginUnitTest),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 
 } // namespace flexisip::tester

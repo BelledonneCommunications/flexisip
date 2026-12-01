@@ -228,6 +228,7 @@ TestSuite _{
         CLASSY_TEST(masqueradeContactHeaderFieldSipsOutgoingTransport),
         CLASSY_TEST(restoreContactRouteParameter),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

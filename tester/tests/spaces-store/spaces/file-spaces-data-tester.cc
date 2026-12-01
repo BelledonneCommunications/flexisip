@@ -75,6 +75,7 @@ const TestSuite kSuite{
         CLASSY_TEST(legacy::spacesLoading),
         CLASSY_TEST(spacesLoading),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

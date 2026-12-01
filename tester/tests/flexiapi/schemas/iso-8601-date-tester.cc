@@ -36,5 +36,6 @@ TestSuite _("ISO8601Date",
             {
                 CLASSY_TEST(fromJsonValid),
                 CLASSY_TEST(fromJsonInvalid),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace

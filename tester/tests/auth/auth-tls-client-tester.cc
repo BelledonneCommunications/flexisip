@@ -85,5 +85,6 @@ void acceptRegister() {
 TestSuite _("AuthTlsClient",
             {
                 CLASSY_TEST(acceptRegister),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace

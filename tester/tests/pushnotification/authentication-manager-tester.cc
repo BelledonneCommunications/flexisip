@@ -204,7 +204,8 @@ TestSuite _("pushnotification::AuthenticationManager",
                 CLASSY_TEST(firebaseV1::testAddAuthenticationError),
                 CLASSY_TEST(firebaseV1::testRefreshTokenSuccess),
                 CLASSY_TEST(firebaseV1::testRefreshTokenError),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 

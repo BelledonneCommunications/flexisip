@@ -1083,6 +1083,7 @@ TestSuite _{
         CLASSY_TEST(sessionLevelCLineMasqueradedWithFirstMediaStream),
         CLASSY_TEST(sessionLevelCLineMasqueradedWithIceOffer),
     },
+    SuiteDuration::Medium,
 };
 
 } // namespace

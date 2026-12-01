@@ -67,7 +67,8 @@ TestSuite _("XSD utils test",
             {
                 TEST_NO_TAG_AUTO_NAMED(toTimeTTests),
                 TEST_NO_TAG_AUTO_NAMED(operatorTests),
-            });
+            },
+            SuiteDuration::Short);
 
 }
 } // namespace flexisip::tester

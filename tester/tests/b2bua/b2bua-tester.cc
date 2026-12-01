@@ -1894,6 +1894,7 @@ TestSuite _{
         CLASSY_TEST(transportInitializationUDP),
         CLASSY_TEST(transportInitializationTCP),
     },
+    SuiteDuration::Long,
 };
 
 } // namespace

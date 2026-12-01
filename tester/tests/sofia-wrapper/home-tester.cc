@@ -35,5 +35,6 @@ void movingHomesDoesNotInvalidatePointers() {
 TestSuite _("sofiasip::Home",
             {
                 CLASSY_TEST(movingHomesDoesNotInvalidatePointers),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace

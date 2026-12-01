@@ -346,5 +346,6 @@ const TestSuite kSuite{"Authorization",
                            CLASSY_TEST(acceptAnonymousMessage),
                            CLASSY_TEST(rejectIdentityFraudMessage),
                            CLASSY_TEST(enableAuthorizationWithoutDomains),
-                       }};
+                       },
+                       SuiteDuration::Short};
 } // namespace

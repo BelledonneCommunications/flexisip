@@ -208,6 +208,7 @@ TestSuite kSuite{
         CLASSY_TEST(permanentAndNoAnswerDiversions),
         CLASSY_TEST(divertedMapResetOnMaxDiversion),
     },
+    SuiteDuration::Short,
     Hooks()
         .beforeSuite([] {
 	        kSuiteDir.emplace(kSuite.getName());

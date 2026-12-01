@@ -204,6 +204,7 @@ TestSuite _{
         CLASSY_TEST(outboundProxyOverridePlacesTheCallWithASurrogateAccount),
         CLASSY_TEST(invalidOutboundProxyOverrideIsRejected),
     },
+    SuiteDuration::Short,
     Hooks{}.beforeEach([] { sSuite = make_shared<SuiteHelper>(); }).afterEach([] { sSuite.reset(); }),
 };
 

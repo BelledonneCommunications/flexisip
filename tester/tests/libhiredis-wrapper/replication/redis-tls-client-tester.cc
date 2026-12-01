@@ -117,7 +117,8 @@ TestSuite _("redis::async::RedisClientTls",
             {
                 CLASSY_TEST(tlsConnection<RedisServer::TlsMode::mutual>),
                 CLASSY_TEST(tlsConnection<RedisServer::TlsMode::noClientAuth>),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 

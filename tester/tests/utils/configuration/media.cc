@@ -101,6 +101,7 @@ TestSuite _{
         CLASSY_TEST(configureMediaEngineModeWithUnknownMediaEngine),
         CLASSY_TEST(configureMediaEngineModeWithUnknownMode),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

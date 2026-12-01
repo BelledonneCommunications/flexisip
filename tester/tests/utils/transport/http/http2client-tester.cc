@@ -329,6 +329,7 @@ TestSuite _{
         CLASSY_TEST(requestsQueuedBeforeConnectionSetupAreSentInOrder),
         CLASSY_TEST(pendingRequestsRemainOrderedAfterDrainFailure),
     },
+    SuiteDuration::Short,
 };
 
 }

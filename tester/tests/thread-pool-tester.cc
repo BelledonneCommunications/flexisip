@@ -122,7 +122,8 @@ TestSuite _("Thread pool tests",
             {
                 TEST_NO_TAG("BasicThreadPool testing", run<ThreadPoolTest<BasicThreadPool>>),
                 TEST_NO_TAG("AutoThreadPool testing", run<ThreadPoolTest<AutoThreadPool>>),
-            });
+            },
+            SuiteDuration::Short);
 }
 } // namespace tester
 } // namespace flexisip

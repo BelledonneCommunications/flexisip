@@ -147,6 +147,7 @@ TestSuite _("LimitedUnorderedMap",
                 CLASSY_TEST(mergeTestToEmpty),
                 CLASSY_TEST(mergeTestFromEmpty),
                 CLASSY_TEST(mergeTestBothFull),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 } // namespace flexisip::tester

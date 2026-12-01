@@ -266,6 +266,7 @@ const std::vector<test_t> sTestList{
 TestSuite _{
     "Call",
     sTestList,
+    SuiteDuration::Medium,
     Hooks().beforeSuite([] {
 	    sServerConfig.insert_or_assign("module::MediaRelay/enabled", "false");
 	    return 0;
@@ -275,6 +276,7 @@ TestSuite _{
 TestSuite __{
     "CallWithMediaRelay",
     sTestList,
+    SuiteDuration::Medium,
     Hooks().beforeSuite([] {
 	    sServerConfig.insert_or_assign("module::MediaRelay/enabled", "true");
 	    return 0;

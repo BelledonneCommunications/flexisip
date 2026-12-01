@@ -1192,6 +1192,7 @@ TestSuite _{
         CLASSY_TEST(staticRecordsAliasesForkingInternalDbTest),
         CLASSY_TEST(staticRecordsAliasesForkingRedisTest),
     },
+    SuiteDuration::Medium,
     Hooks().beforeEach([] {
 	    responseReceived = 0;
 	    expectedResponseReceived = 0;

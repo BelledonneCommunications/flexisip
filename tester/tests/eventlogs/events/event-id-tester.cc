@@ -190,30 +190,36 @@ void eventIdCreatedWithUserNullOrEmpty() {
 	const auto expected = Sha256().compute<string>("@127.0.0.1@127.0.0.1:52459stub-call-id"s);
 
 	BC_ASSERT_CPP_EQUAL((MockEvent{
-		.from = {
-			.user = nullptr,
-			.host = "127.0.0.1",
-		},
-		.to = {
-			.user = nullptr,
-			.host = "127.0.0.1:52459",
-		},
-		.callId = "stub-call-id",
-	}.id()),
-	expected);
+	                        .from =
+	                            {
+	                                .user = nullptr,
+	                                .host = "127.0.0.1",
+	                            },
+	                        .to =
+	                            {
+	                                .user = nullptr,
+	                                .host = "127.0.0.1:52459",
+	                            },
+	                        .callId = "stub-call-id",
+	                    }
+	                         .id()),
+	                    expected);
 
 	BC_ASSERT_CPP_EQUAL((MockEvent{
-		.from = {
-			.user = "",
-			.host = "127.0.0.1",
-		},
-		.to = {
-			.user = "",
-			.host = "127.0.0.1:52459",
-		},
-		.callId = "stub-call-id",
-	}.id()),
-	expected);
+	                        .from =
+	                            {
+	                                .user = "",
+	                                .host = "127.0.0.1",
+	                            },
+	                        .to =
+	                            {
+	                                .user = "",
+	                                .host = "127.0.0.1:52459",
+	                            },
+	                        .callId = "stub-call-id",
+	                    }
+	                         .id()),
+	                    expected);
 }
 
 /*
@@ -226,28 +232,30 @@ void eventIdCreatedWithUserNullOrEmpty() {
  * are not equivalent.
  */
 void eventIdDifferentiateUserAndHost() {
-	BC_ASSERT_CPP_NOT_EQUAL((MockEvent{
-		.from ={
-			.user = "A-from-user",
-			.host = "A-from-host",
-		},
-		.to = {
-			.user = "B-to-user",
-			.host = "B-to-host",
-		},
-		.callId = "stub-call-id"
-	}.id()),
-	(MockEvent{
-		.from = {
-			.user = nullptr,
-			.host = "A-from-userA-from-host",
-		},
-		.to = {
-			.user = "B-to-user",
-			.host = "B-to-host",
-		},
-		.callId = "stub-call-id"
-	}.id()));
+	BC_ASSERT_CPP_NOT_EQUAL((MockEvent{.from =
+	                                       {
+	                                           .user = "A-from-user",
+	                                           .host = "A-from-host",
+	                                       },
+	                                   .to =
+	                                       {
+	                                           .user = "B-to-user",
+	                                           .host = "B-to-host",
+	                                       },
+	                                   .callId = "stub-call-id"}
+	                             .id()),
+	                        (MockEvent{.from =
+	                                       {
+	                                           .user = nullptr,
+	                                           .host = "A-from-userA-from-host",
+	                                       },
+	                                   .to =
+	                                       {
+	                                           .user = "B-to-user",
+	                                           .host = "B-to-host",
+	                                       },
+	                                   .callId = "stub-call-id"}
+	                             .id()));
 }
 
 TestSuite _("EventId",
@@ -258,7 +266,8 @@ TestSuite _("EventId",
                 CLASSY_TEST(collisions),
                 CLASSY_TEST(eventIdCreatedWithUserNullOrEmpty),
                 CLASSY_TEST(eventIdDifferentiateUserAndHost),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 

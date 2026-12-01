@@ -50,7 +50,7 @@ std::shared_ptr<TlsConnection> makeClientFor(HostStr&& host, PortStr&& port) {
 	} else {
 		// Using an empty certPath cause TlsConnection to behave as a raw TCP connection.
 		return TlsConnection::make(std::forward<HostStr>(host), std::forward<PortStr>(port), "", "", false,
-		                          sHttpsProxyCfg);
+		                           sHttpsProxyCfg);
 	}
 }
 
@@ -155,7 +155,8 @@ void readAllWithTimeoutLateResponse() {
 }
 
 void createTlsConnectionWrongCertPath() {
-	BC_ASSERT_THROWN((TlsConnection::make("host", "port", "", "wrong/path/to/file", true)), TlsConnection::CreationError);
+	BC_ASSERT_THROWN((TlsConnection::make("host", "port", "", "wrong/path/to/file", true)),
+	                 TlsConnection::CreationError);
 }
 
 void createTlsConnectionUnreadableCertFile() {
@@ -219,10 +220,11 @@ const std::vector<test_t> sTestList = {
     CLASSY_TEST(checkCertificateValidationOnReconnection),
 };
 
-TestSuite _direct("TlsConnection", sTestList);
+TestSuite _direct("TlsConnection", sTestList, SuiteDuration::Short);
 
 TestSuite _proxy("TlsConnection::Proxy",
                  sTestList,
+                 SuiteDuration::Short,
                  Hooks{}
                      .beforeSuite([] {
 	                     sSquid = make_shared<SquidServer>();

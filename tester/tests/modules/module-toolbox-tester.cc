@@ -156,6 +156,7 @@ TestSuite _{
         CLASSY_TEST(findAuthorizationForRealmWithoutRealmParam),
         CLASSY_TEST(matchesOneOf),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

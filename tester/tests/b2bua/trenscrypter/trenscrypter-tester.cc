@@ -332,6 +332,7 @@ TestSuite _{
         // CLASSY_TEST(trenscrypter__video_call_with_forced_codec<H264>),
         CLASSY_TEST(videoCallWithForcedCodec<VP8>),
     },
+    SuiteDuration::Long,
 };
 
 } // namespace

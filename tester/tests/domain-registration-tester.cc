@@ -117,6 +117,7 @@ TestSuite _{
         CLASSY_TEST(RFC5626ReconnectOnPongTimeout<false>),
         CLASSY_TEST(RFC5626ReconnectOnPongTimeout<true>),
     },
+    SuiteDuration::Medium,
 };
 
 }

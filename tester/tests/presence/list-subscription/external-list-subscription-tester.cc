@@ -105,7 +105,8 @@ void getUsersListAppendsListenersToTheBack() {
 const TestSuite _("ExternalListSubscription",
                   {
                       CLASSY_TEST(getUsersListAppendsListenersToTheBack),
-                  });
+                  },
+                  SuiteDuration::Short);
 
 } // namespace
 } // namespace flexisip::tester

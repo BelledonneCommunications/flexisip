@@ -120,7 +120,8 @@ TestSuite _("Flow",
                 TEST_NO_TAG_AUTO_NAMED(flowFromTokenIPV6),
                 TEST_NO_TAG_AUTO_NAMED(flowFromFalsifiedTokenIPV4),
                 TEST_NO_TAG_AUTO_NAMED(flowFromFalsifiedTokenIPV6),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 
 } // namespace flexisip::tester

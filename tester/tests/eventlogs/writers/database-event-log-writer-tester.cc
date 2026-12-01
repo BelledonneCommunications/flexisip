@@ -72,6 +72,7 @@ TestSuite _{
     {
         CLASSY_TEST(logMessage),
     },
+    SuiteDuration::Short,
     Hooks{}
         .beforeSuite([] {
 	        sDbServer = make_unique<MysqlServer>();

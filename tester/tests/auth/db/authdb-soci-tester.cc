@@ -166,6 +166,7 @@ TestSuite _{
         CLASSY_TEST(customPasswordRequestParamInjectionAuthId),
         CLASSY_TEST(customPasswordRequestParamInjectionNone),
     },
+    SuiteDuration::Short,
     Hooks{}
         .beforeSuite([] {
 	        sSqliteBackend = std::make_unique<SqliteBackend>();
@@ -227,6 +228,7 @@ TestSuite _{
         CLASSY_TEST(customPasswordRequestParamInjectionAuthId),
         CLASSY_TEST(customPasswordRequestParamInjectionNone),
     },
+    SuiteDuration::Short,
     Hooks()
         .beforeSuite([] {
 	        sMySqlBackend = std::make_unique<MySqlBackend>();

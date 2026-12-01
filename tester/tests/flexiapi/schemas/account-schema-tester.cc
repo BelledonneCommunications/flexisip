@@ -107,5 +107,6 @@ const TestSuite kSuite = {
         CLASSY_TEST(call_forwarding::invalidSipUri),
         CLASSY_TEST(call_forwarding::emptySipUri),
     },
+    SuiteDuration::Short,
 };
 } // namespace

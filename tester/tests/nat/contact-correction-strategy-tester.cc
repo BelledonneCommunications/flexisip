@@ -264,6 +264,7 @@ TestSuite _{
         CLASSY_TEST(addPathOnRegister),
         CLASSY_TEST(addPathOnRegisterWithUniq),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

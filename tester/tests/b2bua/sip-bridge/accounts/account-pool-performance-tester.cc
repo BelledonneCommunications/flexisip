@@ -247,6 +247,7 @@ const TestSuite _{
         // 2024-07-30 | gcc 13.2.0 | Debug (Sanitizers) | Intel® Core™ i7-9750H | Dell Inc. G3 3590
         // 2024-07-31 | gcc 13.1.0 | Debug (Sanitizers) | Intel® Core™ i7-9750H | MSI GS65 Stealth 9SD
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

@@ -44,6 +44,7 @@ TestSuite _{
     {
         CLASSY_TEST(sipMessageRequestIntendedForChatroom),
     },
+    SuiteDuration::Short,
     Hooks{}
         .beforeSuite([] {
 	        sDbServer.emplace();

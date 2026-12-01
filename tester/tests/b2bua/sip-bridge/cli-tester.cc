@@ -239,6 +239,7 @@ TestSuite _{
         CLASSY_TEST(cli),
         CLASSY_TEST(parseRegisterAuthenticate),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

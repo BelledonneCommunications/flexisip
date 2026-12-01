@@ -161,6 +161,7 @@ TestSuite _{
         CLASSY_TEST(restoreHostPort),
         CLASSY_TEST(restoreRejectsMalformedParameter),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

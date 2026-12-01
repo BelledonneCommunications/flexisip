@@ -77,5 +77,6 @@ TestSuite _("AuthTrustedHosts",
             {
                 CLASSY_TEST(rejectUnauthRequest),
                 CLASSY_TEST(acceptTrustedHost),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace

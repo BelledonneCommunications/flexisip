@@ -435,6 +435,7 @@ TestSuite _{
         CLASSY_TEST(mwiBridging),
         CLASSY_TEST(mwiB2buaSubscription),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

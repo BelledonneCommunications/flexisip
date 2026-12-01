@@ -323,6 +323,7 @@ TestSuite _("redis::async::Context",
                 CLASSY_TEST(subscriptionsSession_subscriptionFreedOnUnsubscribe),
                 CLASSY_TEST(subscriptionsSession_ping),
             },
+            SuiteDuration::Short,
             Hooks()
                 .beforeSuite([]() {
 	                SUITE_SCOPE.emplace();

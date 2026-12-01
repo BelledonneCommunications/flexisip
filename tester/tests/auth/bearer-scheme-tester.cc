@@ -456,5 +456,6 @@ const TestSuite kSuite = {
         CLASSY_TEST(bearerAuthWithWellknown),
         CLASSY_TEST(bearerAuthWithExpiredCert),
     },
+    SuiteDuration::Short,
 };
 } // namespace

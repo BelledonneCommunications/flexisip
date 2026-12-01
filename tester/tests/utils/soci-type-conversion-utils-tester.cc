@@ -244,6 +244,7 @@ TestSuite _{
         CLASSY_TEST(getWithBackwardCompatibility),
         CLASSY_TEST(getOptional),
     },
+    SuiteDuration::Short,
     Hooks{}
         .beforeSuite([] {
 	        sBackend = make_shared<SqLite3Backend>();
@@ -286,6 +287,7 @@ TestSuite _{
         CLASSY_TEST(getWithBackwardCompatibility),
         CLASSY_TEST(getOptional),
     },
+    SuiteDuration::Short,
     Hooks{}
         .beforeSuite([] {
 	        sBackend = make_shared<MySqlBackend>();

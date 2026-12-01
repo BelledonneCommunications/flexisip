@@ -21,8 +21,8 @@
 #include "utils/background-thread.hh"
 #include "utils/belle-sip/agent.hh"
 #include "utils/core-assert.hh"
-#include "utils/listening-socket.hh"
 #include "utils/http-mock/http1-mock.hh"
+#include "utils/listening-socket.hh"
 #include "utils/test-patterns/presence-test.hh"
 #include "utils/test-suite.hh"
 
@@ -296,7 +296,8 @@ TestSuite _("PidfPresence",
                 CLASSY_TEST(PidfMultipleDevices),
                 CLASSY_TEST(XXEVulnerability),
                 CLASSY_TEST(BlindXXEVulnerability),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 } // namespace flexisip::tester

@@ -37,8 +37,7 @@ void homeManagedObject() {
 	public:
 		bool* mIsDeleted;
 
-		explicit TestObject(bool* isDeleted) : mIsDeleted(isDeleted) {
-		}
+		explicit TestObject(bool* isDeleted) : mIsDeleted(isDeleted) {}
 
 		~TestObject() {
 			*mIsDeleted = true;
@@ -99,5 +98,6 @@ TestSuite _("sofiasip::utility::Home",
             {
                 CLASSY_TEST(homeManagedObject),
                 CLASSY_TEST(subHomeLoophole),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace

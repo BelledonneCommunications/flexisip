@@ -200,7 +200,8 @@ TestSuite _("sofiasip::SipHeader",
 
                 CLASSY_TEST(expires::createFromPositiveValue),
                 CLASSY_TEST(expires::createFromNegativeValue),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 

@@ -145,6 +145,7 @@ TestSuite _{
         CLASSY_TEST(missingClosingDelim),
         CLASSY_TEST(linphoneAddressFields),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

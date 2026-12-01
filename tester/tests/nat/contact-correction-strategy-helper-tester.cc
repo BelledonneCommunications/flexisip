@@ -134,7 +134,8 @@ TestSuite _("NatTraversalStrategy::ContactCorrection::Helper",
                 TEST_NO_TAG_AUTO_NAMED(contactNeedsToBeFixedContactContainsIsFocusParameter),
                 TEST_NO_TAG_AUTO_NAMED(contactNeedsToBeFixedTransportIsSameAsInternalTransport),
                 TEST_NO_TAG_AUTO_NAMED(contactNeedsToBeFixed),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 

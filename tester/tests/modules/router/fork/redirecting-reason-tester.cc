@@ -43,6 +43,7 @@ TestSuite _{
     {
         CLASSY_TEST(reasonValuesFollowRfc4458),
     },
+    SuiteDuration::Short,
 };
 } // namespace
 } // namespace flexisip::tester

@@ -95,6 +95,7 @@ void cancelReasonIsForwarded() {
 TestSuite _("transaction",
             {
                 CLASSY_TEST(cancelReasonIsForwarded),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 } // namespace flexisip::tester

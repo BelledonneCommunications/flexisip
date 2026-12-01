@@ -77,6 +77,7 @@ TestSuite _("Utf8String",
                 TEST_NO_TAG_AUTO_NAMED(decode_valid_utf8),
                 TEST_NO_TAG_AUTO_NAMED(decode_empty_string),
                 TEST_NO_TAG_AUTO_NAMED(decode_invalid_utf8),
-            });
+            },
+            SuiteDuration::Short);
 }
 } // namespace flexisip::tester::utils

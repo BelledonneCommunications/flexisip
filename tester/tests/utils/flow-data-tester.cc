@@ -73,7 +73,8 @@ TestSuite _("FlowData",
                 TEST_NO_TAG_AUTO_NAMED(flowDataTransportStr),
                 TEST_NO_TAG_AUTO_NAMED(getRawFlowDataIPV4),
                 TEST_NO_TAG_AUTO_NAMED(getRawFlowDataIPV6),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 
 } // namespace flexisip::tester

@@ -312,6 +312,7 @@ TestSuite _{
         CLASSY_TEST(rfc3261Compare),
         CLASSY_TEST(fromName),
     },
+    SuiteDuration::Short,
 };
 }
 } // namespace flexisip::tester

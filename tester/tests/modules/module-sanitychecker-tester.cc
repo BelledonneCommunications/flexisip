@@ -358,7 +358,8 @@ TestSuite _("SanityCheckerModule",
             {
                 CLASSY_TEST(stopWithError400AtRequestWithInvalidScheme),
                 CLASSY_TEST(reply400ToInvalidRequest),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 

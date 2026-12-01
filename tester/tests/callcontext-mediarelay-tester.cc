@@ -136,7 +136,8 @@ TestSuite _("CallContextMediaRelay",
                 CLASSY_TEST((setChannelDestinationsTakesOverPreviousSendRecvTrId<1, 2>)),
                 CLASSY_TEST((setChannelDestinationsTakesOverPreviousSendRecvTrId<2, 1>)),
                 CLASSY_TEST((setChannelDestinationsTakesOverPreviousSendRecvTrId<2, 2>)),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 } // namespace flexisip::tester

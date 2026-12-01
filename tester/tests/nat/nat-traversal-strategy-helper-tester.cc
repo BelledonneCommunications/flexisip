@@ -239,6 +239,7 @@ TestSuite _{
         CLASSY_TEST(fixPathReceived),
         CLASSY_TEST(fixPathRport),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

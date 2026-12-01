@@ -292,6 +292,7 @@ TestSuite _("MsgSipWrapper",
                 CLASSY_TEST(msgFilterOnContentType),
                 CLASSY_TEST(msgComplexWithContentTypeAndMethod),
                 CLASSY_TEST(msgCopyPreserveAddress),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 } // namespace flexisip::tester

@@ -191,7 +191,8 @@ TestSuite _("RestClient",
                 CLASSY_TEST(PutRestTest),
                 CLASSY_TEST(PatchRestTest),
                 CLASSY_TEST(GetRestTest),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 

@@ -74,6 +74,7 @@ TestSuite _{
     {
         CLASSY_TEST(qValueConstructorTests),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

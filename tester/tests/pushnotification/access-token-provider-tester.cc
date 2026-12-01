@@ -96,7 +96,8 @@ TestSuite _("pushnotification::AccessTokenProvider",
                 CLASSY_TEST(firebaseV1::getTokenSuccess),
                 CLASSY_TEST(firebaseV1::getTokenUnexpectedJsonData),
                 CLASSY_TEST(firebaseV1::getTokenError),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 

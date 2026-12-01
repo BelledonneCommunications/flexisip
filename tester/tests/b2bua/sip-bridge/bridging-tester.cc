@@ -554,6 +554,7 @@ TestSuite _{
         CLASSY_TEST(b2buaReceivesSeveralForks),
         CLASSY_TEST(externalAccountUsingCustomRegistrarAndOutboundProxy),
     },
+    SuiteDuration::Medium,
 };
 
 } // namespace

@@ -275,6 +275,7 @@ TestSuite _{
         CLASSY_TEST(bindAddressInvalidUri),
         CLASSY_TEST(setBindaddress),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

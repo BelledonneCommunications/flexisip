@@ -381,6 +381,7 @@ TestSuite _("ConfigManager",
                 CLASSY_TEST(confValueListener),
                 CLASSY_TEST(detectInactiveSection),
                 CLASSY_TEST(invalidChildNameNotAdded),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 } // namespace flexisip::tester

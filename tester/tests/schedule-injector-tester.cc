@@ -25,6 +25,7 @@
 #include "router/inject-context.hh"
 #include "utils/test-patterns/agent-test.hh"
 #include "utils/test-patterns/test.hh"
+#include "utils/test-suite.hh"
 
 using namespace std;
 using namespace std::chrono_literals;
@@ -352,7 +353,14 @@ auto _ = [] {
 	    TEST_NO_TAG("Test that expired InjectContext are ignored", run<InjectContextExpiredTest>),
 	};
 	static test_suite_t scheduleInjectorSuite = {
-	    "ScheduleInjector", nullptr, nullptr, nullptr, nullptr, sizeof(tests) / sizeof(tests[0]), tests,
+	    "ScheduleInjector",
+	    nullptr,
+	    nullptr,
+	    nullptr,
+	    nullptr,
+	    sizeof(tests) / sizeof(tests[0]),
+	    tests,
+	    getAverageTime(SuiteDuration::Short),
 	};
 	bc_tester_add_suite(&scheduleInjectorSuite);
 	return nullptr;

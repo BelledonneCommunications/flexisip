@@ -235,6 +235,7 @@ TestSuite _{
         CLASSY_TEST(hangup::bridgeInboundInitialCall),
         CLASSY_TEST(hangup::bridgeInboundInitialAndTransferCalls),
     },
+    SuiteDuration::Long,
 };
 
 } // namespace shared_usernames
@@ -407,6 +408,7 @@ TestSuite _{
         CLASSY_TEST(hangup::bridgeInboundInitialCall),
         CLASSY_TEST(hangup::bridgeInboundInitialAndTransferCalls),
     },
+    SuiteDuration::Long,
 };
 
 } // namespace distinct_usernames

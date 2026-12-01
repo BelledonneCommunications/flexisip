@@ -79,5 +79,6 @@ TestSuite _("pushnotification::Service",
             {
                 CLASSY_TEST(setupiOSClient__bad_certificate_does_not_crash),
                 CLASSY_TEST(createAppleClientFromPotentialNewCertificate__valid_certificate_added),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace

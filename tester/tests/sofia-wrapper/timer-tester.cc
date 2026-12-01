@@ -49,6 +49,7 @@ void deleteTimerInCallback() {
 TestSuite _{"Timer",
             {
                 CLASSY_TEST(deleteTimerInCallback),
-            }};
+            },
+            SuiteDuration::Short};
 } // namespace
 } // namespace flexisip::tester

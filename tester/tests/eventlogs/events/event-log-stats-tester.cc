@@ -85,8 +85,7 @@ auto moveEventsInto(vector<Event>& container) {
 template <typename Event>
 class Ignore {
 public:
-	void operator()(const Event&) {
-	}
+	void operator()(const Event&) {}
 };
 
 string_view uuidFromSipInstance(const string_view& deviceKey) {
@@ -434,5 +433,6 @@ TestSuite _("EventLog Stats",
                 CLASSY_TEST(callError),
                 CLASSY_TEST(doubleForkContextStart),
                 CLASSY_TEST(missingContentTypeHeader),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace

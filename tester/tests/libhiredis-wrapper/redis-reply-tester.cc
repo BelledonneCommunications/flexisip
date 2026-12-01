@@ -73,6 +73,7 @@ TestSuite _("redis::Reply",
                 CLASSY_TEST(arrayOfPairs_indexOutOfBounds),
                 CLASSY_TEST(arrayOfPairs_unEvenArray),
                 CLASSY_TEST(arrayOfPairs_indexing),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 } // namespace flexisip::tester

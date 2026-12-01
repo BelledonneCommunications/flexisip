@@ -306,6 +306,7 @@ TestSuite _{
         CLASSY_TEST(addPathOnRegisterNotFirstHop),
         CLASSY_TEST(addPathOnRegisterNotFirstHopWithUniq),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

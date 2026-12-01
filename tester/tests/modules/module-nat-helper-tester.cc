@@ -170,7 +170,8 @@ TestSuite _("NatHelperModule",
                 CLASSY_TEST(configurationValueNatTraversalStrategyWrongValue),
                 CLASSY_TEST(onResponseNatHelperRemoveContactCorrectionParameter<contactCorrection>),
                 CLASSY_TEST(onResponseNatHelperRemoveContactCorrectionParameter<flowToken>),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 

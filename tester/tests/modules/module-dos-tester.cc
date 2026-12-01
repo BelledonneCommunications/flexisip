@@ -118,7 +118,8 @@ TestSuite _("DoSProtectionModule",
             {
                 CLASSY_TEST(ban<UDP>),
                 CLASSY_TEST(ban<TCP>),
-            });
+            },
+            SuiteDuration::Short);
 
 } // namespace
 } // namespace flexisip::tester

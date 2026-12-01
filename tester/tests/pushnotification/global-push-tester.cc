@@ -221,7 +221,8 @@ TestSuite _("Push notification global tests",
                 CLASSY_TEST(GenericHttp2PushMessage),
                 CLASSY_TEST(GenericHttp2PushCall),
                 CLASSY_TEST(GenericHttpPushMessageMinimal),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 
 } // namespace tester

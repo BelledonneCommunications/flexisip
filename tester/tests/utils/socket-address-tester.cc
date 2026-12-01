@@ -90,7 +90,8 @@ TestSuite _("SocketAddress",
                 TEST_NO_TAG_AUTO_NAMED(makeSocketAddressIPV4UnknownAddressFamily),
                 TEST_NO_TAG_AUTO_NAMED(makeSocketAddressIPV6UnknownAddressFamily),
                 TEST_NO_TAG_AUTO_NAMED(makeSocketAddressFromNullptr),
-            });
+            },
+            SuiteDuration::Short);
 } // namespace
 
 } // namespace flexisip::tester

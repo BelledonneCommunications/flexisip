@@ -771,6 +771,7 @@ TestSuite _{
         CLASSY_TEST(registrarDump),
         CLASSY_TEST(flexisipCliAuthCache),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

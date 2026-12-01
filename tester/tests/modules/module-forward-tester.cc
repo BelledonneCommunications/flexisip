@@ -659,6 +659,7 @@ TestSuite _{
         CLASSY_TEST(defaultTransportTcp),
         CLASSY_TEST(defaultTransportTls),
     },
+    SuiteDuration::Short,
 };
 
 } // namespace

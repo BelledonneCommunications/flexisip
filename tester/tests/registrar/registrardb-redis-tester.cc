@@ -376,6 +376,7 @@ TestSuite main("RegistrarDbRedis",
                    CLASSY_TEST(no_perm_to_subscribe),
                    CLASSY_TEST(doFetchInstance_not_found),
                },
+               SuiteDuration::Short,
                Hooks()
                    .beforeSuite([]() {
 	                   SUITE_SCOPE.emplace();
@@ -441,6 +442,7 @@ void connection_failure() {
 TestSuite edgeCases("RegistrarDbRedis-EdgeCases",
                     {
                         CLASSY_TEST(connection_failure),
-                    });
+                    },
+                    SuiteDuration::Short);
 } // namespace
 } // namespace flexisip::tester::registrardb_redis
