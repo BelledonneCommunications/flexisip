@@ -20,8 +20,6 @@
 #include <memory>
 #include <optional>
 
-#include <sys/resource.h>
-
 #include "bctoolbox/tester.h"
 
 #include "flexisip/configmanager.hh"
@@ -37,6 +35,7 @@
 #include "utils/core-assert.hh"
 #include "utils/listeners.hh"
 #include "utils/override-static.hh"
+#include "utils/prevent-opening-new-file-descriptors.hh"
 #include "utils/redis-sync-access.hh"
 #include "utils/server/proxy-server.hh"
 #include "utils/server/redis-server.hh"
@@ -389,27 +388,6 @@ TestSuite main("RegistrarDbRedis",
 
 // --- Edge Cases ---
 // As a different suite to avoid trampling the RegistrarDb
-
-class PreventOpeningNewFileDescriptors {
-public:
-	PreventOpeningNewFileDescriptors() {
-		// Save current limits
-		BC_HARD_ASSERT(getrlimit(RLIMIT_NOFILE, &mLimits) != -1);
-		mPrevious = mLimits.rlim_cur;
-		// Override soft limit
-		mLimits.rlim_cur = 0;
-		BC_HARD_ASSERT(setrlimit(RLIMIT_NOFILE, &mLimits) != -1);
-	}
-	~PreventOpeningNewFileDescriptors() {
-		// Restore previous limit(s)
-		mLimits.rlim_cur = mPrevious;
-		BC_HARD_ASSERT(setrlimit(RLIMIT_NOFILE, &mLimits) != -1);
-	}
-
-private:
-	struct rlimit mLimits;
-	rlim_t mPrevious;
-};
 
 void connection_failure() {
 	Server proxyServer{

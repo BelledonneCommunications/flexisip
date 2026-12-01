@@ -47,6 +47,7 @@ add_library(flexisip_tester_utils
 	listening-socket.cc listening-socket.hh
 	nat-test-helper.cc nat-test-helper.hh
 	pns-mock.cc pns-mock.hh
+	prevent-opening-new-file-descriptors.hh
 	random.cc random.hh
 	server/injected-module-info.cc server/injected-module-info.hh
 	server/proxy-server.cc server/proxy-server.hh

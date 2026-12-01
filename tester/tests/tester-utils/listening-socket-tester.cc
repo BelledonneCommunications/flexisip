@@ -18,10 +18,9 @@
 
 #include <future>
 
-#include <sys/resource.h>
-
 #include "flexisip/flexisip-exception.hh"
 #include "utils/listening-socket.hh"
+#include "utils/prevent-opening-new-file-descriptors.hh"
 #include "utils/test-patterns/test.hh"
 #include "utils/test-suite.hh"
 
@@ -30,35 +29,6 @@ using namespace flexisip;
 
 namespace flexisip::tester {
 namespace {
-
-/**
- * Lower the soft RLIMIT_NOFILE down to zero so that any socket() call fails with EMFILE.
- * Failure paths must throw instead of exiting the tester process.
- */
-class PreventOpeningNewFileDescriptors {
-public:
-	PreventOpeningNewFileDescriptors() {
-		// Warm up the UBSan dynamic-type cache used by the typeid() checks on caught exceptions: its first
-		// run needs to open a pipe (IsAccessibleMemoryRange), which the sabotage forbids.
-		try {
-			throw FlexisipException{};
-		} catch (const FlexisipException& exception) {
-			BC_ASSERT_TRUE(typeid(exception) == typeid(FlexisipException));
-		}
-		BC_HARD_ASSERT(getrlimit(RLIMIT_NOFILE, &mLimits) != -1);
-		mPrevious = mLimits.rlim_cur;
-		mLimits.rlim_cur = 0;
-		BC_HARD_ASSERT(setrlimit(RLIMIT_NOFILE, &mLimits) != -1);
-	}
-	~PreventOpeningNewFileDescriptors() {
-		mLimits.rlim_cur = mPrevious;
-		BC_HARD_ASSERT(setrlimit(RLIMIT_NOFILE, &mLimits) != -1);
-	}
-
-private:
-	rlimit mLimits{};
-	rlim_t mPrevious = 0;
-};
 
 void listenUntilBindsEphemeralPort() {
 	promise<uint16_t> portBarrier{};
