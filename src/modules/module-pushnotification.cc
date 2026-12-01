@@ -664,9 +664,9 @@ void PushNotification::onRequest(RequestSipEvent& ev) {
 				try {
 					makePushNotification(ms, transaction);
 				} catch (const MissingPushParameters& exception) {
-					LOGD << "Failed to create push notification (skip): " << exception.what();
+					LOGD << "Skipping module: " << exception.what();
 				} catch (const InvalidPushParameters& exception) {
-					LOGD << "Failed to create push notification (skip): " << exception.what();
+					LOGI << "Failed to create push notification (skip): " << exception.what();
 				} catch (const exception& exception) {
 					LOGE << "Failed to create push notification: " << exception.what();
 				}
