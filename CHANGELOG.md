@@ -102,8 +102,12 @@ Group changes to describe their impact on the project, as follows:
 ### [Removed]
 - **Proxy**: Modules parameters `from-domains` and `to-domains` (deprecated in 0.5.0).
 
-## [2.6.3] - Hotfix
+## [2.6.3] - 2026-12-02
 - **SDK version:** 5.5.41
+
+### [Added]
+- **Pusher:** New command line arguments to use an HTTPS proxy (`--https-proxy-host`, `--https-proxy-port`,
+  `--https-proxy-username`, `--https-proxy-password`).
 
 ### [Fixed]
 - **RegistrationEvent:** Subscriptions are now matched by dialog identifier (Call-ID + From URI) instead of the From URI
@@ -114,14 +118,12 @@ Group changes to describe their impact on the project, as follows:
   - **PushNotification:** With push retransmissions enabled, a crash could occur if a call was answered or canceled.
   - **Registrar:** Requests coming from an unmanaged domain (not present in `reg-domains`) are not silently dropped anymore.
   - **MediaRelay:**
-    - Ignore non-initial INVITE requests (those with a non-empty 'To' header tag) when no associated
-      RelayedCall is found. This prevents incorrect media packet routing during call updates, which could otherwise cause
-      call failures (e.g., unexpected one-way media flow even though both parties had agreed to bidirectional media).
+    - Ignore non-initial INVITE requests (those with a non-empty 'To' header tag) when no associated RelayedCall is found.
+      This prevents incorrect media packet routing during call updates, which could otherwise cause call failures
+      (e.g., unexpected one-way media flow even though both parties had agreed to bidirectional media).
     - Prevent potential crashes on missing or empty SDP attributes and SIP header field values.
   - **TlsConnection:** Fixed a race condition that could crash the HTTP/2 client in high usage scenarios.
   - **NatHelper** Resolve flow-token path, if any, on INVITE requests.
-- **Pusher:** New command line arguments to use an HTTPS proxy (`--https-proxy-host`, `--https-proxy-port`,
-  `--https-proxy-username`, `--https-proxy-password`).
 
 ## [2.6.2] - 2026-10-01
 - **SDK version:** 5.5.16
