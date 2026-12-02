@@ -31,7 +31,6 @@
 #include "sofia-sip/nta_stateless.h"
 #include "sofia-sip/nta_tport.h"
 #include "sofia-sip/sip.h"
-#include "sofia-sip/su_md5.h"
 #include "sofia-sip/su_tagarg.h"
 #include "sofia-sip/tport.h"
 #include "sofia-sip/tport_tag.h"
@@ -59,6 +58,10 @@ namespace flexisip {
 const string Agent::sEventSeparator(100, '-');
 
 namespace {
+
+constexpr auto kUniqueIdLength = 16;
+// Characters for an hexadecimal number.
+constexpr auto kUniqueIdCharacters = "abcdef0123456789";
 
 void createAgentCounters(GenericStruct& root) {
 	auto* globalConfig = root.get<GenericStruct>("global");
@@ -660,14 +663,8 @@ void Agent::start(const string& transport_override, const string& passphrase) {
 
 	// Generate the unique ID if it has not been specified in Flexisip's settings
 	if (mUniqueId.empty()) {
-		su_md5_t ctx;
-		su_md5_init(&ctx);
-		char digest[(SU_MD5_DIGEST_SIZE * 2) + 1];
-		su_md5_hexdigest(&ctx, digest);
-		su_md5_deinit(&ctx);
-		digest[16] = '\0'; // keep half of the digest, should be enough
-		// compute a network wide unique id
-		mUniqueId = digest;
+		Random randomGenerator{};
+		mUniqueId = randomGenerator.string(kUniqueIdCharacters).generate(kUniqueIdLength);
 		LOGD << "Generated unique ID: " << mUniqueId;
 	} else {
 		LOGD << "Static unique ID: " << mUniqueId;

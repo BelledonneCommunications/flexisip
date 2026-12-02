@@ -82,7 +82,10 @@ Group changes to describe their impact on the project, as follows:
 - **API:** Remove `ModuleRegistrar::processUpdateRequest` from Flexisip API.
 
 ### [Fixed]
-- **Global:** Logging in syslog of errors occuring at startup 
+- **Global:** 
+  - Logging in syslog of errors occuring at startup
+  - The `unique-id` is now randomly generated at each server start if it is not explicitely specified in the
+    configuration file with the parameter `global/unique-id`.
 - **B2BUA - Regevent - Voicemail:** The servers will only listen to the IP address specified in the "transport" field
   defined in the configuration of each server instead of "*".
 - **Presence:**
