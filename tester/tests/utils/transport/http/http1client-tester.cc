@@ -40,11 +40,10 @@ void getLowVolumeData() {
 		BC_ASSERT_CPP_EQUAL(data, body);
 	});
 	CoreAssert{root}
-	    .iterateUpTo(10,
-	                 [&receivedResponse] {
-		                 FAIL_IF(!receivedResponse);
-		                 return ASSERTION_PASSED();
-	                 })
+	    .wait([&receivedResponse] {
+		    FAIL_IF(!receivedResponse);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 
@@ -65,11 +64,10 @@ void getHighVolumeData() {
 		BC_ASSERT_TRUE(data == body);
 	});
 	CoreAssert{root}
-	    .iterateUpTo(10,
-	                 [&receivedResponse] {
-		                 FAIL_IF(!receivedResponse);
-		                 return ASSERTION_PASSED();
-	                 })
+	    .wait([&receivedResponse] {
+		    FAIL_IF(!receivedResponse);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 
@@ -85,11 +83,10 @@ void callbackOnFailure() {
 		BC_ASSERT_TRUE(data.empty());
 	});
 	CoreAssert{root}
-	    .iterateUpTo(10,
-	                 [&receivedResponse] {
-		                 FAIL_IF(!receivedResponse);
-		                 return ASSERTION_PASSED();
-	                 })
+	    .wait([&receivedResponse] {
+		    FAIL_IF(!receivedResponse);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 

@@ -133,7 +133,7 @@ void mContext_should_be_checked_on_serializeAndSendToRedis() {
 	RegistrarDbRedisAsync::forceDisconnectForTest(registrarBackend);
 
 	// The bind() ends in error, but there should be no segfault
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.iterateUpTo(30, [&finished = listener->finished] { return finished; }));
+	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&finished = listener->finished] { return finished; }));
 }
 
 void auto_connect_on_command() {
@@ -148,7 +148,7 @@ void auto_connect_on_command() {
 	registrar.fetch(SipUri("sip:redis-auto-connect@example.org"), nullptr);
 
 	// Automatically reconnected to call the command
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.iterateUpTo(1, [&registrar] { return registrar.isWritable(); }));
+	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&registrar] { return registrar.isWritable(); }));
 }
 
 void bindRetryOnBrokenConnection() {
@@ -200,19 +200,18 @@ void bindRetryOnBrokenConnection() {
 			keyFetched = true;
 		});
 	}
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.iterateUpTo(1, [&subscribed] { return subscribed; }));
+	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&subscribed] { return subscribed; }));
 
 	registrar.bind(SipUri(aor), sip_contact_make(home.home(), aor), bindParams, listener);
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.iterateUpTo(1, [&keyFetched] { return keyFetched; }));
+	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&keyFetched] { return keyFetched; }));
 	// Break connection
 	SUITE_SCOPE->redis.restart();
 
 	// Let the Registrar notice
-	BC_ASSERT_TRUE(
-	    SUITE_SCOPE->asserter.iterateUpTo(10, [&registrarBackend] { return !registrarBackend->isConnected(); }));
+	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&registrarBackend] { return !registrarBackend->isConnected(); }));
 	// Wait for the server to be up again
 	SUITE_SCOPE->redis.port();
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.iterateUpTo(10, [&record = listener->mRecord] { return record != nullptr; }));
+	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&record = listener->mRecord] { return record != nullptr; }));
 }
 
 void subscribeToKeyExpiration() {
@@ -234,31 +233,26 @@ void subscribeToKeyExpiration() {
 		BC_ASSERT_STRING_EQUAL(reply->str, "OK");
 	}
 	registrar.subscribe(topic, listener);
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.iterateUpTo(
-	    10,
-	    [&registrar, &topic] {
-		    const auto& registrarBackend = dynamic_cast<const RegistrarDbRedisAsync&>(registrar.getRegistrarBackend());
-		    const auto* subSession = registrarBackend.getRedisClient().getSubSessionIfReady();
-		    if (!subSession) return false;
-		    auto subscriptions = subSession->subscriptions();
-		    if (subscriptions.size() == 0) return false;
+	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&registrar, &topic] {
+		const auto& registrarBackend = dynamic_cast<const RegistrarDbRedisAsync&>(registrar.getRegistrarBackend());
+		const auto* subSession = registrarBackend.getRedisClient().getSubSessionIfReady();
+		if (!subSession) return false;
+		auto subscriptions = subSession->subscriptions();
+		if (subscriptions.size() == 0) return false;
 
-		    const auto entry = subscriptions[topic.asString()];
-		    return entry.subscribed() && !entry.isFresh();
-	    },
-	    50ms));
+		const auto entry = subscriptions[topic.asString()];
+		return entry.subscribed() && !entry.isFresh();
+	}));
 
 	// SET a key expiring in 20ms
 	const auto reply = ctx.command("SET %s 'stub-payload' PX 20", topic.toRedisKey().c_str());
 	BC_ASSERT_CPP_EQUAL(reply->type, REDIS_REPLY_STATUS);
 	BC_ASSERT_STRING_EQUAL(reply->str, "OK");
-	ASSERT_PASSED(SUITE_SCOPE->asserter.iterateUpTo(
-	    15, [&actualTopic] { return LOOP_ASSERTION(actualTopic.has_value()); },
-	    // Observed on Rocky 8 with Redis 5.0.3: When the previous test inserted a record, it can take hundreds of
-	    // milliseconds, but Redis does eventually notify the expiration of the key (even if the key itself had a 20ms
-	    // lifetime). (My best guess is that Redis starts counting from the moment it has finished inserting the data
-	    // into its hashmap, so if it was busy with something else -- like another insertion -- everything gets delayed)
-	    1s));
+	// Observed on Rocky 8 with Redis 5.0.3: When the previous test inserted a record, it can take hundreds of
+	// milliseconds, but Redis does eventually notify the expiration of the key (even if the key itself had a 20ms
+	// lifetime). (My best guess is that Redis starts counting from the moment it has finished inserting the data
+	// into its hashmap, so if it was busy with something else -- like another insertion -- everything gets delayed)
+	ASSERT_PASSED(SUITE_SCOPE->asserter.wait([&actualTopic] { return LOOP_ASSERTION(actualTopic.has_value()); }));
 	BC_HARD_ASSERT(actualTopic.has_value());
 	BC_ASSERT_CPP_EQUAL(*actualTopic, topic);
 }
@@ -272,7 +266,7 @@ void periodic_replication_check() {
 	                        ->get<GenericStruct>("module::Registrar")
 	                        ->get<ConfigDuration<std::chrono::seconds>>("redis-slave-check-period")
 	                        ->read();
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.iterateUpTo(1, [&registrar] { return registrar.isWritable(); }));
+	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&registrar] { return registrar.isWritable(); }));
 	registrar.addStateListener(connectionListener);
 
 	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.waitUntil(
@@ -321,12 +315,10 @@ void no_perm_to_subscribe() {
 		BC_HARD_ASSERT_CPP_EQUAL(reply->type, REDIS_REPLY_INTEGER);
 		return reply->integer;
 	};
-	constexpr auto maxIterations = 4;
-	constexpr auto maxDuration = 100ms;
 
 	// The registrar could not subscribe, so there is no one to receive PUBLISHes
-	const auto& someSubscriberReceivedIt = SUITE_SCOPE->asserter.iterateUpTo(
-	    maxIterations, [&publish] { return LOOP_ASSERTION(0 < publish()); }, maxDuration);
+	const auto& someSubscriberReceivedIt =
+	    SUITE_SCOPE->asserter.forceIterateThenAssert(4, 100ms, [&publish] { return LOOP_ASSERTION(0 < publish()); });
 	BC_ASSERT_FALSE(someSubscriberReceivedIt);
 
 	{ // Restore SUBSCRIBE commands
@@ -336,17 +328,12 @@ void no_perm_to_subscribe() {
 	}
 
 	SUITE_SCOPE->asserter
-	    .iterateUpTo(
-	        maxIterations,
-	        [&publish] {
-		        // Publish until someone has received it
-		        return LOOP_ASSERTION(0 < publish());
-	        },
-	        maxDuration)
+	    .wait([&publish] {
+		    // Publish until someone has received it
+		    return LOOP_ASSERTION(0 < publish());
+	    })
 	    .assert_passed();
-	SUITE_SCOPE->asserter.iterateUpTo(
-	                         1, [&actualTopic] { return LOOP_ASSERTION(actualTopic.has_value()); }, 100ms)
-	    .assert_passed();
+	SUITE_SCOPE->asserter.wait([&actualTopic] { return LOOP_ASSERTION(actualTopic.has_value()); }).assert_passed();
 	BC_HARD_ASSERT(actualTopic.has_value());
 	BC_ASSERT_CPP_EQUAL(*actualTopic, topic);
 }
@@ -361,7 +348,7 @@ void doFetchInstance_not_found() {
 	registrar.fetch(SipUri("sip:stub@127.0.0.1;gr=non-existant-gruu"), listener);
 
 	const auto& callCount = listener->callCount;
-	SUITE_SCOPE->asserter.iterateUpTo(10, [&] { return LOOP_ASSERTION(0 < callCount); }).assert_passed();
+	SUITE_SCOPE->asserter.wait([&] { return LOOP_ASSERTION(0 < callCount); }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(callCount, 1);
 }
 
@@ -404,7 +391,7 @@ void connection_failure() {
 	BC_ASSERT(registrarBackend.connect() != std::nullopt);
 
 	registrar.fetch(SipUri("sip:connection-failure@example.org"), listener);
-	BC_ASSERT_TRUE(asserter.iterateUpTo(1, [&finished = listener->finished] { return finished; }));
+	BC_ASSERT_TRUE(asserter.wait([&finished = listener->finished] { return finished; }));
 
 	// Test error on context initialisation
 	RegistrarDbRedisAsync::forceDisconnectForTest(registrarBackend);
@@ -414,7 +401,7 @@ void connection_failure() {
 
 	BC_ASSERT(registrarBackend.connect() == std::nullopt);
 	registrar.fetch(SipUri("sip:connection-failure@example.org"), listener);
-	BC_ASSERT_TRUE(asserter.iterateUpTo(1, [&finished = listener->finished] { return finished; }));
+	BC_ASSERT_TRUE(asserter.wait([&finished = listener->finished] { return finished; }));
 }
 
 TestSuite edgeCases("RegistrarDbRedis-EdgeCases",

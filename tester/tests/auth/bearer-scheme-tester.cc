@@ -351,14 +351,11 @@ void bearerAuthWithWellknown() {
 	// iterate to get the well-known response, then the jwks response and processing of pending tokens
 	CoreAssert asserter(*root);
 	asserter
-	    .iterateUpTo(
-	        16,
-	        [&receivedValidResult, &receivedInvalidResult] {
-		        FAIL_IF(!receivedValidResult);
-		        FAIL_IF(!receivedInvalidResult);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&receivedValidResult, &receivedInvalidResult] {
+		    FAIL_IF(!receivedValidResult);
+		    FAIL_IF(!receivedInvalidResult);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 
@@ -430,13 +427,10 @@ void bearerAuthWithExpiredCert() {
 	// the rejection of the pending token (unknown kid: expired keys are not kept)
 	CoreAssert asserter(*root);
 	asserter
-	    .iterateUpTo(
-	        16,
-	        [&receivedResult] {
-		        FAIL_IF(!receivedResult);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&receivedResult] {
+		    FAIL_IF(!receivedResult);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 

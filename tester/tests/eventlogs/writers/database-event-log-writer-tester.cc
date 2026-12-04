@@ -56,13 +56,12 @@ void logMessage() {
 	string sip_from;
 	soci::session sql{"mysql", sDbServer->connectionString()};
 	asserter
-	    .iterateUpTo(3,
-	                 [&sql, &sip_from] {
-		                 sql << "SELECT sip_from FROM event_log WHERE user_agent = 'msg-event-log-test-user-agent'",
-		                     soci::into(sip_from);
-		                 FAIL_IF(sip_from.empty());
-		                 return ASSERTION_PASSED();
-	                 })
+	    .wait([&sql, &sip_from] {
+		    sql << "SELECT sip_from FROM event_log WHERE user_agent = 'msg-event-log-test-user-agent'",
+		        soci::into(sip_from);
+		    FAIL_IF(sip_from.empty());
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 	BC_ASSERT_CPP_EQUAL(sip_from, "<msg-event-log-test-from@example.org>");
 }

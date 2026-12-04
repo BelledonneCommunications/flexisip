@@ -24,9 +24,6 @@
 #include <thread>
 #include <vector>
 
-#include <algorithm>
-#include <cstdint>
-
 #include "bctoolbox/tester.h"
 #include "linphone++/linphone.hh"
 #include "test-patterns/test.hh"
@@ -76,6 +73,12 @@ constexpr auto kDefaultSleepInterval = std::chrono::nanoseconds(std::chrono::mil
 constexpr auto kNoSleep = std::chrono::nanoseconds(0);
 
 /**
+ * The wait loops enforce at least one iteration per this duration of timeout, so that slow machines
+ * (where a single iteration takes a long time) keep retrying proportionally longer before giving up.
+ */
+constexpr auto kMinimumLoopPer = std::chrono::milliseconds(250);
+
+/**
  * The minimum duration the BcAssert wait loops iterate for when no explicit timeout is given.
  * Can be overridden at runtime with setDefaultLoopMinimumDuration() (through the flexisip_tester
  * "--default-test-timeout" argument).
@@ -85,7 +88,7 @@ std::chrono::seconds defaultLoopMinimumDuration();
 /**
  * Override the default loop minimum duration used by the BcAssert wait loops.
  */
-void setDefaultLoopMinimumDuration(const std::chrono::seconds duration);
+void setDefaultLoopMinimumDuration(std::chrono::seconds duration);
 
 template <const std::chrono::nanoseconds& sleepBetweenIterations = kDefaultSleepInterval>
 class BcAssert {
@@ -98,14 +101,21 @@ public:
 
 	/**
 	 * Use this function with timeout > defaultLoopMinimumDuration().
-	 * Ideally use "defaultLoopMinimumDuration() + Xs" or "defaultLoopMinimumDuration() * X"
+	 * Ideally use "defaultLoopMinimumDuration() + Xs" or "defaultLoopMinimumDuration() * X".
+	 * At least one iteration is executed per kMinimumLoopPer of timeout, so that slow machines
+	 * keep retrying proportionally longer before giving up.
 	 */
 	template <typename Func>
 	[[nodiscard]] AssertionResult waitUntil(const std::chrono::duration<double> timeout, Func&& condition) const {
 		const auto timeLimit = std::chrono::steady_clock::now() + timeout;
+		const auto minimumIterations = static_cast<int>(
+		    std::chrono::duration_cast<std::chrono::milliseconds>(timeout).count() / kMinimumLoopPer.count());
 
-		return loopAssert([&timeLimit] { return timeLimit < std::chrono::steady_clock::now(); },
-		                  std::forward<Func>(condition));
+		return loopAssert(
+		    [&timeLimit, minimumIterations](const int iterations) {
+			    return iterations >= minimumIterations && timeLimit < std::chrono::steady_clock::now();
+		    },
+		    std::forward<Func>(condition));
 	}
 
 	template <typename Func>
@@ -114,31 +124,14 @@ public:
 	}
 
 	/**
-	 * @deprecated Do not use this function, use wait instead.
-	 */
-	template <typename Func>
-	[[nodiscard]] AssertionResult iterateUpTo(const int iterations,
-	                                          Func&& condition,
-	                                          std::chrono::milliseconds minTime = defaultLoopMinimumDuration()) {
-		auto remaining = std::max(0, iterations) + 1;
-		auto beforePlusMinTime = std::chrono::system_clock::now() + minTime;
-		return loopAssert(
-		    [&remaining, beforePlusMinTime] {
-			    if (remaining != 0) --remaining;
-			    return remaining == 0 && beforePlusMinTime < std::chrono::system_clock::now();
-		    },
-		    std::forward<Func>(condition));
-	}
-
-	/**
 	 * Iterate for at least "iterations" number of iterations and at least "minTime" milliseconds.
 	 * Then test the provided condition and return the result.
 	 */
 	template <typename Func>
 	[[nodiscard]] AssertionResult
-	forceIterateThenAssert(const uint32_t minIterations, std::chrono::milliseconds minTime, Func condition) {
+	forceIterateThenAssert(const int minIterations, std::chrono::milliseconds minTime, Func condition) {
 		const auto before = std::chrono::system_clock::now();
-		uint32_t iterations = 0;
+		int iterations = 0;
 		for (; (iterations < minIterations) || (before + minTime > std::chrono::system_clock::now()); ++iterations) {
 			iterateAllOnce();
 		}
@@ -161,16 +154,20 @@ public:
 	}
 
 private:
+	/**
+	 * Loop until the assertion passes. The stop condition is given the number of iterations
+	 * performed so far and decides when to give up.
+	 */
 	template <typename AssertFunc, typename StopFunc>
 	[[nodiscard]] AssertionResult loopAssert(StopFunc stopCondition, AssertFunc assertion) const {
 		const auto before = std::chrono::system_clock::now();
-		for (uint32_t iterations = 0;; ++iterations) {
+		for (int iterations = 0;; ++iterations) {
 			iterateAllOnce();
 
 			AssertionResult result = assertion();
 			if (result) return result;
 
-			if (stopCondition()) {
+			if (stopCondition(iterations)) {
 				result.reason += "\n -> Still failing after " + std::to_string(iterations) + " iterations and " +
 				                 std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(
 				                                    std::chrono::system_clock::now() - before)

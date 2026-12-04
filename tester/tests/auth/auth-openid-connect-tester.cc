@@ -406,9 +406,7 @@ void rejectRequestOnTimeout() {
 
 	CoreAssert asserter{root};
 	// Wait for the request to be received.
-	asserter.iterateUpTo(
-	            16, [&transaction] { return LOOP_ASSERTION(transaction->getStatus() == 100); }, 1s)
-	    .assert_passed();
+	asserter.wait([&transaction] { return LOOP_ASSERTION(transaction->getStatus() == 100); }).assert_passed();
 
 	// Fast-forward 30s.
 	constexpr int offset = 30;
@@ -416,14 +414,11 @@ void rejectRequestOnTimeout() {
 	StaticOverride<su_time64_t (*)(su_time64_t*)> overriddenNanoTime{
 	    _su_nanotime, [](su_time64_t* t) { return *t = *t + uint64_t(offset) * 1e9; }};
 	asserter
-	    .iterateUpTo(
-	        16,
-	        [&transaction] {
-		        FAIL_IF(!transaction->isCompleted());
-		        FAIL_IF(transaction->getStatus() != 504);
-		        return ASSERTION_PASSED();
-	        },
-	        1s)
+	    .wait([&transaction] {
+		    FAIL_IF(!transaction->isCompleted());
+		    FAIL_IF(transaction->getStatus() != 504);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 

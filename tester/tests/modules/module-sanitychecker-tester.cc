@@ -39,7 +39,7 @@ namespace {
 
 int sendRequest(const Server& proxyServer, NtaAgent& client, unique_ptr<MsgSip> msg) {
 	auto transaction = client.createOutgoingTransaction(std::move(msg), "sip:127.0.0.1:"s + proxyServer.getFirstPort());
-	CoreAssert{proxyServer}.iterateUpTo(5, [&transaction] { return transaction->isCompleted(); }, 1s).assert_passed();
+	CoreAssert{proxyServer}.wait([&transaction] { return transaction->isCompleted(); }).assert_passed();
 	return transaction->getStatus();
 }
 

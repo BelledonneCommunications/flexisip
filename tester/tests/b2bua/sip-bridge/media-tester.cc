@@ -190,18 +190,18 @@ void maxCallDuration() {
 	ASSERT_PASSED(callee.hasReceivedCallFrom(caller, asserter));
 	callee.getCurrentCall()->accept();
 	asserter
-	    .iterateUpTo(3,
-	                 [&callee]() {
-		                 const auto calleeCall = callee.getCurrentCall();
-		                 FAIL_IF(calleeCall == nullopt);
-		                 FAIL_IF(calleeCall->getState() != linphone::Call::State::StreamsRunning);
-		                 return ASSERTION_PASSED();
-	                 })
+	    .wait([&callee]() {
+		    const auto calleeCall = callee.getCurrentCall();
+		    FAIL_IF(calleeCall == nullopt);
+		    FAIL_IF(calleeCall->getState() != linphone::Call::State::StreamsRunning);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// None of the clients terminated the call, but the B2BUA dropped it on its own
-	asserter.iterateUpTo(
-	            10, [&callee]() { return LOOP_ASSERTION(callee.getCurrentCall() == nullopt); }, 2100ms)
+	asserter
+	    .waitUntil(defaultLoopMinimumDuration() * 1.05,
+	               [&callee]() { return LOOP_ASSERTION(callee.getCurrentCall() == nullopt); })
 	    .assert_passed();
 }
 

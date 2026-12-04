@@ -148,19 +148,16 @@ void mwiBridging() {
 	CoreAssert asserter{jabiruProxy, flexisipProxy, *b2buaLoop};
 
 	asserter
-	    .iterateUpTo(
-	        2,
-	        [&sipProviders =
-	             dynamic_cast<const b2bua::bridge::SipBridge&>(b2buaServer->getApplication()).getProviders()] {
-		        for (const auto& provider : sipProviders) {
-			        for (const auto& [_, account] : provider.getAccountPool()) {
-				        FAIL_IF(!account->isAvailable());
-			        }
-		        }
-		        // b2bua accounts registered
-		        return ASSERTION_PASSED();
-	        },
-	        40ms)
+	    .wait([&sipProviders =
+	               dynamic_cast<const b2bua::bridge::SipBridge&>(b2buaServer->getApplication()).getProviders()] {
+		    for (const auto& provider : sipProviders) {
+			    for (const auto& [_, account] : provider.getAccountPool()) {
+				    FAIL_IF(!account->isAvailable());
+			    }
+		    }
+		    // b2bua accounts registered
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	auto jabiruBuilder = ClientBuilder(jabiruProxy.getAgent());
@@ -181,29 +178,23 @@ void mwiBridging() {
 	asserter.registerSteppable(subscriber);
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&subscribeeMwiListener] {
-		        FAIL_IF(subscribeeMwiListener->getStats().nbSubscribeReceived != 1);
-		        FAIL_IF(subscribeeMwiListener->getStats().nbSubscribeActive != 1);
-		        return ASSERTION_PASSED();
-	        },
-	        400ms)
+	    .wait([&subscribeeMwiListener] {
+		    FAIL_IF(subscribeeMwiListener->getStats().nbSubscribeReceived != 1);
+		    FAIL_IF(subscribeeMwiListener->getStats().nbSubscribeActive != 1);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&subscriberMwiListener] {
-		        const auto& stats = subscriberMwiListener->getStats();
-		        FAIL_IF(stats.nbMwiReceived != 1);
-		        FAIL_IF(stats.nbNewMWIVoice != 4);
-		        FAIL_IF(stats.nbOldMWIVoice != 8);
-		        FAIL_IF(stats.nbNewUrgentMWIVoice != 1);
-		        FAIL_IF(stats.nbOldUrgentMWIVoice != 2);
-		        return ASSERTION_PASSED();
-	        },
-	        400ms)
+	    .wait([&subscriberMwiListener] {
+		    const auto& stats = subscriberMwiListener->getStats();
+		    FAIL_IF(stats.nbMwiReceived != 1);
+		    FAIL_IF(stats.nbNewMWIVoice != 4);
+		    FAIL_IF(stats.nbOldMWIVoice != 8);
+		    FAIL_IF(stats.nbNewUrgentMWIVoice != 1);
+		    FAIL_IF(stats.nbOldUrgentMWIVoice != 2);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Un-register the subscriber to check that the subscription is correctly ended on
@@ -214,12 +205,9 @@ void mwiBridging() {
 	subscriberAccount->setParams(newAccountParams);
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&subscribeeMwiListener] {
-		        return LOOP_ASSERTION(subscribeeMwiListener->getStats().nbSubscribeTerminated == 1);
-	        },
-	        400ms)
+	    .wait([&subscribeeMwiListener] {
+		    return LOOP_ASSERTION(subscribeeMwiListener->getStats().nbSubscribeTerminated == 1);
+	    })
 	    .assert_passed();
 
 	std::ignore = b2buaServer->stop();
@@ -377,19 +365,16 @@ void mwiB2buaSubscription() {
 	asserter.registerSteppable(*b2buaLoop);
 
 	asserter
-	    .iterateUpTo(
-	        2,
-	        [&sipProviders =
-	             dynamic_cast<const b2bua::bridge::SipBridge&>(b2buaServer->getApplication()).getProviders()] {
-		        for (const auto& provider : sipProviders) {
-			        for (const auto& [_, account] : provider.getAccountPool()) {
-				        FAIL_IF(!account->isAvailable());
-			        }
-		        }
-		        // b2bua accounts registered
-		        return ASSERTION_PASSED();
-	        },
-	        40ms)
+	    .wait([&sipProviders =
+	               dynamic_cast<const b2bua::bridge::SipBridge&>(b2buaServer->getApplication()).getProviders()] {
+		    for (const auto& provider : sipProviders) {
+			    for (const auto& [_, account] : provider.getAccountPool()) {
+				    FAIL_IF(!account->isAvailable());
+			    }
+		    }
+		    // b2bua accounts registered
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Register subscriber account on flexisip proxy also without MWI server address, the subscription will be done by
@@ -401,29 +386,23 @@ void mwiB2buaSubscription() {
 	asserter.registerSteppable(subscriber);
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&subscribeeMwiListener] {
-		        FAIL_IF(subscribeeMwiListener->getStats().nbSubscribeReceived != 1);
-		        FAIL_IF(subscribeeMwiListener->getStats().nbSubscribeActive != 1);
-		        return ASSERTION_PASSED();
-	        },
-	        400ms)
+	    .wait([&subscribeeMwiListener] {
+		    FAIL_IF(subscribeeMwiListener->getStats().nbSubscribeReceived != 1);
+		    FAIL_IF(subscribeeMwiListener->getStats().nbSubscribeActive != 1);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&subscriberMwiListener] {
-		        const MwiCoreStats& stats = subscriberMwiListener->getStats();
-		        FAIL_IF(stats.nbMwiReceived != 1);
-		        FAIL_IF(stats.nbNewMWIVoice != 5);
-		        FAIL_IF(stats.nbOldMWIVoice != 8);
-		        FAIL_IF(stats.nbNewUrgentMWIVoice != 1);
-		        FAIL_IF(stats.nbOldUrgentMWIVoice != 2);
-		        return ASSERTION_PASSED();
-	        },
-	        400ms)
+	    .wait([&subscriberMwiListener] {
+		    const MwiCoreStats& stats = subscriberMwiListener->getStats();
+		    FAIL_IF(stats.nbMwiReceived != 1);
+		    FAIL_IF(stats.nbNewMWIVoice != 5);
+		    FAIL_IF(stats.nbOldMWIVoice != 8);
+		    FAIL_IF(stats.nbNewUrgentMWIVoice != 1);
+		    FAIL_IF(stats.nbOldUrgentMWIVoice != 2);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	std::ignore = b2buaServer->stop();

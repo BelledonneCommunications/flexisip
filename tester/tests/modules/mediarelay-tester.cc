@@ -244,8 +244,8 @@ void relay_candidates_should_not_be_added_to_ice_reinvites() {
 	anyRelayCandidate = noCandidateFound;
 
 	asserter
-	    .iterateUpTo(
-	        120, [&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::Updating); }, 2700ms)
+	    .waitUntil(defaultLoopMinimumDuration() * 1.35,
+	               [&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::Updating); })
 	    .assert_passed();
 	// ICE re-INVITE does not contain relay candidates
 	BC_ASSERT_CPP_EQUAL(anyRelayCandidate, noCandidateFound);
@@ -253,27 +253,23 @@ void relay_candidates_should_not_be_added_to_ice_reinvites() {
 
 	// Video re-INVITE
 	asserter
-	    .iterateUpTo(
-	        3,
-	        [&] {
-		        // Wait for ICE reinvite to complete
-		        return LOOP_ASSERTION(call->getState() == linphone::Call::State::StreamsRunning);
-	        },
-	        750ms)
+	    .wait([&] {
+		    // Wait for ICE reinvite to complete
+		    return LOOP_ASSERTION(call->getState() == linphone::Call::State::StreamsRunning);
+	    })
 	    .assert_passed();
 	const auto& enableVideo = call->getCore()->createCallParams(call);
 	enableVideo->enableVideo(true);
 	call->update(enableVideo);
-	asserter
-	    .iterateUpTo(
-	        5, [&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::StreamsRunning); }, 600ms)
+	asserter.wait([&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::StreamsRunning); })
 	    .assert_passed();
 	// Video re-INVITE contains relay candidates
 	BC_ASSERT(!anyRelayCandidate.empty());
 	anyRelayCandidate = noCandidateFound;
 
-	asserter.iterateUpTo(
-	            120, [&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::Updating); }, 4s)
+	asserter
+	    .waitUntil(defaultLoopMinimumDuration() + 2s,
+	               [&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::Updating); })
 	    .assert_passed();
 	// Video ICE re-INVITE does not contain relay candidates
 	BC_ASSERT_CPP_EQUAL(anyRelayCandidate, noCandidateFound);
@@ -324,7 +320,7 @@ void address_masquerading_in_sdp_with_call_update() {
 	        [&](auto&& response) {
 		        const auto* sip = response->getSip();
 		        if (!sip or !sip->sip_cseq or sip->sip_cseq->cs_method != sip_method_invite or !sip->sip_status or
-				    sip->sip_status->st_status != 200) {
+		            sip->sip_status->st_status != 200) {
 			        return std::move(response);
 		        }
 		        getHostInMediaConnection(sip, hostAfterResponse);
@@ -354,12 +350,9 @@ void address_masquerading_in_sdp_with_call_update() {
 	BC_HARD_ASSERT(call != nullptr);
 	recipient.hasReceivedCallFrom(inviter, asserter).hard_assert_passed();
 	recipient.getCurrentCall()->accept();
-	asserter.iterateUpTo(
-	            0x20, [&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::Updating); }, 2s)
+	asserter.wait([&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::Updating); })
 	    .hard_assert_passed();
-	asserter
-	    .iterateUpTo(
-	        0x20, [&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::StreamsRunning); }, 2s)
+	asserter.wait([&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::StreamsRunning); })
 	    .hard_assert_passed();
 
 	// Verify that address masquerading was correctly applied.
@@ -371,12 +364,9 @@ void address_masquerading_in_sdp_with_call_update() {
 	const auto& enableVideo = call->getCore()->createCallParams(call);
 	enableVideo->enableVideo(true);
 	call->update(enableVideo);
-	asserter.iterateUpTo(
-	            0x20, [&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::Updating); }, 2s)
+	asserter.wait([&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::Updating); })
 	    .hard_assert_passed();
-	asserter
-	    .iterateUpTo(
-	        0x20, [&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::StreamsRunning); }, 2s)
+	asserter.wait([&] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::StreamsRunning); })
 	    .hard_assert_passed();
 
 	// Verify that address masquerading was correctly applied.
@@ -412,13 +402,12 @@ void early_media_video_sendrecv_takeover() {
 
 	// Video is received by the app extension
 	asserter
-	    .iterateUpTo(0x10,
-	                 [&doorCall, &appExtCall, &appExtReceivedVideo = appExtCall->videoFrameDecoded()] {
-		                 FAIL_IF(doorCall->getState() != linphone::Call::State::OutgoingEarlyMedia);
-		                 FAIL_IF(appExtCall->getState() != linphone::Call::State::IncomingEarlyMedia);
-		                 FAIL_IF(!appExtReceivedVideo);
-		                 return ASSERTION_PASSED();
-	                 })
+	    .wait([&doorCall, &appExtCall, &appExtReceivedVideo = appExtCall->videoFrameDecoded()] {
+		    FAIL_IF(doorCall->getState() != linphone::Call::State::OutgoingEarlyMedia);
+		    FAIL_IF(appExtCall->getState() != linphone::Call::State::IncomingEarlyMedia);
+		    FAIL_IF(!appExtReceivedVideo);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 	BC_ASSERT_CPP_EQUAL(appExtCall->getVideoRtpStats()->sent_rtcp_packets, 0);
 	BC_ASSERT_CPP_EQUAL(doorCall->getVideoRtpStats()->recv_rtcp_packets, 0);
@@ -433,13 +422,12 @@ void early_media_video_sendrecv_takeover() {
 
 	// The doorbell should receive the RTCP stream from the app
 	asserter
-	    .iterateUpTo(0x10,
-	                 [&appReceivedVideo = appExtCall->videoFrameDecoded(), &appCall, &doorCall] {
-		                 FAIL_IF(appCall.getVideoRtpStats()->sent_rtcp_packets == 0);
-		                 FAIL_IF(!appReceivedVideo);
-		                 FAIL_IF(doorCall->getVideoRtpStats()->recv_rtcp_packets == 0);
-		                 return ASSERTION_PASSED();
-	                 })
+	    .wait([&appReceivedVideo = appExtCall->videoFrameDecoded(), &appCall, &doorCall] {
+		    FAIL_IF(appCall.getVideoRtpStats()->sent_rtcp_packets == 0);
+		    FAIL_IF(!appReceivedVideo);
+		    FAIL_IF(doorCall->getVideoRtpStats()->recv_rtcp_packets == 0);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 	BC_ASSERT_CPP_EQUAL(appExtCall->getVideoRtpStats()->sent_rtcp_packets, 0);
 }
@@ -477,20 +465,18 @@ void early_media_bidirectional_video() {
 
 	// Check that only the laptop is unable to decode the video, as it has not yet accepted the call with early media.
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&callerReceivedVideo = callerCall->videoFrameDecoded(),
-	         &calleePhoneReceivedVideo = calleePhoneCall->videoFrameDecoded(),
-	         &calleeLaptopReceivedVideo = calleeLaptopCall->videoFrameDecoded(), &callerCall, &calleePhoneCall,
-	         &calleeLaptopCall] {
-		        FAIL_IF(!callerReceivedVideo);
-		        FAIL_IF(!calleePhoneReceivedVideo);
-		        FAIL_IF(calleeLaptopReceivedVideo);
-		        FAIL_IF(callerCall->getRtpSession()->rcv.ssrc != calleePhoneCall->getRtpSession()->snd.ssrc);
-		        FAIL_IF(callerCall->getRtpSession()->rcv.ssrc == calleeLaptopCall->getRtpSession()->snd.ssrc);
-		        return ASSERTION_PASSED();
-	        },
-	        3s)
+	    .waitUntil(defaultLoopMinimumDuration() * 1.5,
+	               [&callerReceivedVideo = callerCall->videoFrameDecoded(),
+	                &calleePhoneReceivedVideo = calleePhoneCall->videoFrameDecoded(),
+	                &calleeLaptopReceivedVideo = calleeLaptopCall->videoFrameDecoded(), &callerCall, &calleePhoneCall,
+	                &calleeLaptopCall] {
+		               FAIL_IF(!callerReceivedVideo);
+		               FAIL_IF(!calleePhoneReceivedVideo);
+		               FAIL_IF(calleeLaptopReceivedVideo);
+		               FAIL_IF(callerCall->getRtpSession()->rcv.ssrc != calleePhoneCall->getRtpSession()->snd.ssrc);
+		               FAIL_IF(callerCall->getRtpSession()->rcv.ssrc == calleeLaptopCall->getRtpSession()->snd.ssrc);
+		               return ASSERTION_PASSED();
+	               })
 	    .assert_passed();
 
 	// But as soon as another device sends a 183 (here: the laptop), it takes over receive capability from the media
@@ -501,29 +487,24 @@ void early_media_bidirectional_video() {
 	// Check the source of the traffic received by the caller now comes from the second device (laptop). This is done by
 	// verifying that the SSRC received by the caller now matches the SSRC from the laptop.
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&callerCall, &calleePhoneCall, &calleeLaptopCall] {
-		        FAIL_IF(callerCall->getRtpSession()->rcv.ssrc == calleePhoneCall->getRtpSession()->snd.ssrc);
-		        FAIL_IF(callerCall->getRtpSession()->rcv.ssrc != calleeLaptopCall->getRtpSession()->snd.ssrc);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&callerCall, &calleePhoneCall, &calleeLaptopCall] {
+		    FAIL_IF(callerCall->getRtpSession()->rcv.ssrc == calleePhoneCall->getRtpSession()->snd.ssrc);
+		    FAIL_IF(callerCall->getRtpSession()->rcv.ssrc != calleeLaptopCall->getRtpSession()->snd.ssrc);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Make sure all participants are now receiving video (need to wait a few seconds).
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&callerReceivedVideo = callerCall->videoFrameDecoded(),
-	         &calleePhoneReceivedVideo = calleePhoneCall->videoFrameDecoded(),
-	         &calleeLaptopReceivedVideo = calleeLaptopCall->videoFrameDecoded()] {
-		        FAIL_IF(!callerReceivedVideo);
-		        FAIL_IF(!calleePhoneReceivedVideo);
-		        FAIL_IF(!calleeLaptopReceivedVideo);
-		        return ASSERTION_PASSED();
-	        },
-	        3s)
+	    .waitUntil(defaultLoopMinimumDuration() * 1.5,
+	               [&callerReceivedVideo = callerCall->videoFrameDecoded(),
+	                &calleePhoneReceivedVideo = calleePhoneCall->videoFrameDecoded(),
+	                &calleeLaptopReceivedVideo = calleeLaptopCall->videoFrameDecoded()] {
+		               FAIL_IF(!callerReceivedVideo);
+		               FAIL_IF(!calleePhoneReceivedVideo);
+		               FAIL_IF(!calleeLaptopReceivedVideo);
+		               return ASSERTION_PASSED();
+	               })
 	    .assert_passed();
 }
 
@@ -574,31 +555,25 @@ void updateIpFamilyOnReInvite() {
 	std::ignore = calleeCall->accept();
 
 	asserter
-	    .iterateUpTo(
-	        5,
-	        [&] {
-		        FAIL_IF(callerCall->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(calleeCall->getState() != linphone::Call::State::StreamsRunning);
-		        // Before reINVITE, the remote address is [::ffff:127.0.0.1] in callee RTP parameters.
-		        FAIL_IF(!string_utils::startsWith(getRtpRemoteAddress(calleeCall), "[::ffff:127.0.0.1]"));
-		        return ASSERTION_PASSED();
-	        },
-	        600ms)
+	    .wait([&] {
+		    FAIL_IF(callerCall->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(calleeCall->getState() != linphone::Call::State::StreamsRunning);
+		    // Before reINVITE, the remote address is [::ffff:127.0.0.1] in callee RTP parameters.
+		    FAIL_IF(!string_utils::startsWith(getRtpRemoteAddress(calleeCall), "[::ffff:127.0.0.1]"));
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	calleeCall->update([](auto&& params) { return std::move(params); });
 
 	asserter
-	    .iterateUpTo(
-	        5,
-	        [&] {
-		        FAIL_IF(callerCall->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(calleeCall->getState() != linphone::Call::State::StreamsRunning);
-		        // After reINVITE, the remote address is [::1] in callee RTP parameters.
-		        FAIL_IF(!string_utils::startsWith(getRtpRemoteAddress(calleeCall), "[::1]"));
-		        return ASSERTION_PASSED();
-	        },
-	        600ms)
+	    .wait([&] {
+		    FAIL_IF(callerCall->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(calleeCall->getState() != linphone::Call::State::StreamsRunning);
+		    // After reINVITE, the remote address is [::1] in callee RTP parameters.
+		    FAIL_IF(!string_utils::startsWith(getRtpRemoteAddress(calleeCall), "[::1]"));
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 

@@ -74,7 +74,7 @@ void badSubscriptionRequest() {
 	NtaAgent client{proxy.getRoot(), "sip:127.0.0.1:0"};
 	auto transaction = client.createOutgoingTransaction(request.str(), "sip:127.0.0.1:"s + proxy.getFirstPort());
 
-	CoreAssert{proxy}.iterateUpTo(5, [&transaction] { return transaction->isCompleted(); }, 1s).assert_passed();
+	CoreAssert{proxy}.wait([&transaction] { return transaction->isCompleted(); }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(transaction->getStatus(), 400);
 }
 
@@ -153,15 +153,12 @@ void wrongEventHeaderInSubscribeRequest() {
 	const auto subscriptionFromSubscriber = subscriber.subscribe(aorOfInterest, regEvent.getTransport().str());
 
 	CoreAssert{regEvent.getCore(), suRoot, subscriber.mSuRoot}
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(!subscriptionFromSubscriber->isCompleted());
-		        FAIL_IF(subscriptionFromSubscriber->getStatus() != 489);
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 0);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(!subscriptionFromSubscriber->isCompleted());
+		    FAIL_IF(subscriptionFromSubscriber->getStatus() != 489);
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 0);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 
@@ -183,15 +180,12 @@ void wrongAcceptHeaderInSubscribeRequest() {
 	const auto subscriptionFromSubscriber = subscriber.subscribe(aorOfInterest, regEvent.getTransport().str());
 
 	CoreAssert{regEvent.getCore(), suRoot, subscriber.mSuRoot}
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(!subscriptionFromSubscriber->isCompleted());
-		        FAIL_IF(subscriptionFromSubscriber->getStatus() != 488);
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 0);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(!subscriptionFromSubscriber->isCompleted());
+		    FAIL_IF(subscriptionFromSubscriber->getStatus() != 488);
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 0);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 
@@ -239,18 +233,15 @@ void multipleSubscribersToOneRecordKey() {
 
 	CoreAssert asserter{regEvent.getCore(), suRoot, subscriber.mSuRoot, otherSubscriber.mSuRoot};
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(!subscriptionFromSubscriber->isCompleted());
-		        FAIL_IF(subscriptionFromSubscriber->getStatus() != 200);
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 1);
-		        FAIL_IF(!subscriptionFromOtherSubscriber->isCompleted());
-		        FAIL_IF(subscriptionFromOtherSubscriber->getStatus() != 200);
-		        FAIL_IF(otherSubscriber.mTotalNotifyReceived != 1);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(!subscriptionFromSubscriber->isCompleted());
+		    FAIL_IF(subscriptionFromSubscriber->getStatus() != 200);
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 1);
+		    FAIL_IF(!subscriptionFromOtherSubscriber->isCompleted());
+		    FAIL_IF(subscriptionFromOtherSubscriber->getStatus() != 200);
+		    FAIL_IF(otherSubscriber.mTotalNotifyReceived != 1);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Add a new device to 'AOR of interest'.
@@ -259,14 +250,11 @@ void multipleSubscribersToOneRecordKey() {
 	registrarDb->publish(topic, "");
 
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 2);
-		        FAIL_IF(otherSubscriber.mTotalNotifyReceived != 2);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 2);
+		    FAIL_IF(otherSubscriber.mTotalNotifyReceived != 2);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Replace subscription from 'subscriber' to topic.
@@ -278,34 +266,28 @@ void multipleSubscribersToOneRecordKey() {
 	const auto newSubscriptionFromSubscriber = subscriberBis.subscribe(aorOfInterest, regEventUri);
 
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(!newSubscriptionFromSubscriber->isCompleted());
-		        FAIL_IF(newSubscriptionFromSubscriber->getStatus() != 200);
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 3);
-		        FAIL_IF(subscriberBis.mTotalNotifyReceived != 1);
-		        FAIL_IF(otherSubscriber.mTotalNotifyReceived != 2);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(!newSubscriptionFromSubscriber->isCompleted());
+		    FAIL_IF(newSubscriptionFromSubscriber->getStatus() != 200);
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 3);
+		    FAIL_IF(subscriberBis.mTotalNotifyReceived != 1);
+		    FAIL_IF(otherSubscriber.mTotalNotifyReceived != 2);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Unsubscribe 'subscriber' from topic.
 	const auto unsubscriptionFromSubscriber = subscriberBis.unsubscribe(aorOfInterest, regEventUri);
 
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(!unsubscriptionFromSubscriber->isCompleted());
-		        FAIL_IF(unsubscriptionFromSubscriber->getStatus() != 200);
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 3);
-		        FAIL_IF(subscriberBis.mTotalNotifyReceived != 1);
-		        FAIL_IF(otherSubscriber.mTotalNotifyReceived != 2);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(!unsubscriptionFromSubscriber->isCompleted());
+		    FAIL_IF(unsubscriptionFromSubscriber->getStatus() != 200);
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 3);
+		    FAIL_IF(subscriberBis.mTotalNotifyReceived != 1);
+		    FAIL_IF(otherSubscriber.mTotalNotifyReceived != 2);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Remove a device from 'AOR of interest'.
@@ -313,32 +295,26 @@ void multipleSubscribersToOneRecordKey() {
 	registrarDb->publish(topic, "");
 
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 3);
-		        FAIL_IF(subscriberBis.mTotalNotifyReceived != 1);
-		        FAIL_IF(otherSubscriber.mTotalNotifyReceived != 3);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 3);
+		    FAIL_IF(subscriberBis.mTotalNotifyReceived != 1);
+		    FAIL_IF(otherSubscriber.mTotalNotifyReceived != 3);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Unsubscribe 'other-subscriber' from topic.
 	const auto unsubscriptionFromOtherSubscriber = otherSubscriber.unsubscribe(aorOfInterest, regEventUri);
 
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 3);
-		        FAIL_IF(subscriberBis.mTotalNotifyReceived != 1);
-		        FAIL_IF(!unsubscriptionFromOtherSubscriber->isCompleted());
-		        FAIL_IF(unsubscriptionFromOtherSubscriber->getStatus() != 200);
-		        FAIL_IF(otherSubscriber.mTotalNotifyReceived != 3);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 3);
+		    FAIL_IF(subscriberBis.mTotalNotifyReceived != 1);
+		    FAIL_IF(!unsubscriptionFromOtherSubscriber->isCompleted());
+		    FAIL_IF(unsubscriptionFromOtherSubscriber->getStatus() != 200);
+		    FAIL_IF(otherSubscriber.mTotalNotifyReceived != 3);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Remove last device of 'AOR of interest'.
@@ -346,15 +322,12 @@ void multipleSubscribersToOneRecordKey() {
 	registrarDb->publish(topic, "");
 
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 3);
-		        FAIL_IF(subscriberBis.mTotalNotifyReceived != 1);
-		        FAIL_IF(otherSubscriber.mTotalNotifyReceived != 3);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 3);
+		    FAIL_IF(subscriberBis.mTotalNotifyReceived != 1);
+		    FAIL_IF(otherSubscriber.mTotalNotifyReceived != 3);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 
@@ -397,15 +370,12 @@ void replaceSubscriptionWithOnlyOneSubscriber() {
 
 	CoreAssert asserter{regEvent.getCore(), suRoot, subscriber.mSuRoot};
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(!subscriptionFromSubscriber->isCompleted());
-		        FAIL_IF(subscriptionFromSubscriber->getStatus() != 200);
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 1);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(!subscriptionFromSubscriber->isCompleted());
+		    FAIL_IF(subscriptionFromSubscriber->getStatus() != 200);
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 1);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Add a new device to 'AOR of interest'.
@@ -416,13 +386,10 @@ void replaceSubscriptionWithOnlyOneSubscriber() {
 	}
 
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 2);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 2);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Replace subscription from 'subscriber' to topic.
@@ -432,17 +399,14 @@ void replaceSubscriptionWithOnlyOneSubscriber() {
 	const auto newSubscriptionFromSubscriber = subscriberBis.subscribe(aorOfInterest, regEventUri);
 
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(!newSubscriptionFromSubscriber->isCompleted());
-		        FAIL_IF(newSubscriptionFromSubscriber->getStatus() != 200);
-		        // A notification is sent on subscription replacement to terminate the old one.
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 3);
-		        FAIL_IF(subscriberBis.mTotalNotifyReceived != 1);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(!newSubscriptionFromSubscriber->isCompleted());
+		    FAIL_IF(newSubscriptionFromSubscriber->getStatus() != 200);
+		    // A notification is sent on subscription replacement to terminate the old one.
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 3);
+		    FAIL_IF(subscriberBis.mTotalNotifyReceived != 1);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Add a new device to 'AOR of interest'.
@@ -453,30 +417,24 @@ void replaceSubscriptionWithOnlyOneSubscriber() {
 	}
 
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 3);
-		        FAIL_IF(subscriberBis.mTotalNotifyReceived != 2);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 3);
+		    FAIL_IF(subscriberBis.mTotalNotifyReceived != 2);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Unsubscribe 'subscriber' from topic.
 	const auto unsubscriptionFromSubscriber = subscriberBis.unsubscribe(aorOfInterest, regEventUri);
 
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(!unsubscriptionFromSubscriber->isCompleted());
-		        FAIL_IF(unsubscriptionFromSubscriber->getStatus() != 200);
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 3);
-		        FAIL_IF(subscriberBis.mTotalNotifyReceived != 2);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(!unsubscriptionFromSubscriber->isCompleted());
+		    FAIL_IF(unsubscriptionFromSubscriber->getStatus() != 200);
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 3);
+		    FAIL_IF(subscriberBis.mTotalNotifyReceived != 2);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 }
 
@@ -527,43 +485,34 @@ void transportInitialization() {
 	CoreAssert asserter{suRoot, subscriber.mSuRoot};
 	const auto subscriptionFromSubscriber = subscriber.subscribe(aorOfInterest, serverUri);
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(!subscriptionFromSubscriber->isCompleted());
-		        FAIL_IF(subscriptionFromSubscriber->getStatus() != 200);
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 1);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(!subscriptionFromSubscriber->isCompleted());
+		    FAIL_IF(subscriptionFromSubscriber->getStatus() != 200);
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 1);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Unsubscribe 'subscriber' from topic.
 	const auto unsubscriptionFromSubscriber = subscriber.unsubscribe(aorOfInterest, serverUri);
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(!unsubscriptionFromSubscriber->isCompleted());
-		        FAIL_IF(unsubscriptionFromSubscriber->getStatus() != 200);
-		        FAIL_IF(subscriber.mTotalNotifyReceived != 1);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(!unsubscriptionFromSubscriber->isCompleted());
+		    FAIL_IF(unsubscriptionFromSubscriber->getStatus() != 200);
+		    FAIL_IF(subscriber.mTotalNotifyReceived != 1);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Test another IP address, the subscription must not succeed
 	const auto serverUriWrongAddress = "sip:127.0.0.2:" + tcpPort + ";transport=tcp";
 	const auto subscriptionWrongAddress = subscriber.subscribe(aorOfInterest, serverUriWrongAddress);
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(!subscriptionWrongAddress->isCompleted());
-		        FAIL_IF(subscriptionWrongAddress->getStatus() != 503);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(!subscriptionWrongAddress->isCompleted());
+		    FAIL_IF(subscriptionWrongAddress->getStatus() != 503);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Currently, "stop()" always  returns nullptr
@@ -601,14 +550,14 @@ void multipleSubscribersWithRedisPublish() {
 	    ->set(to_string(redis.port()));
 	const auto registrarDb = make_shared<RegistrarDb>(suRoot, configuration);
 
-	CoreAssert{suRoot}.iterateUpTo(10, [&] { return LOOP_ASSERTION(registrarDb->isWritable()); }).assert_passed();
+	CoreAssert{suRoot}.wait([&] { return LOOP_ASSERTION(registrarDb->isWritable()); }).assert_passed();
 
 	SLOGD << "3. Populate the RegistrarDB with a user.";
 	const string aorOfInterest{"sip:user@example.org"};
 	const auto topic = Record::Key{SipUri{aorOfInterest}, registrarDb->useGlobalDomain()};
 	ContactInserter inserter{*registrarDb, make_shared<AcceptUpdatesListener>()};
 	inserter.withGruu(true).setExpire(100s).setAor(aorOfInterest).insert({.uniqueId = rsg.generate(25)});
-	CoreAssert{suRoot}.iterateUpTo(10, [&] { return LOOP_ASSERTION(inserter.finished()); }).assert_passed();
+	CoreAssert{suRoot}.wait([&] { return LOOP_ASSERTION(inserter.finished()); }).assert_passed();
 
 	SLOGD << "4. Create the RegEvent server backed by the Redis RegistrarDB.";
 	RegEventServer regEvent{registrarDb};
@@ -638,37 +587,33 @@ void multipleSubscribersWithRedisPublish() {
 	SLOGD << "6. Both subscribers should receive the initial reginfo (1 NOTIFY each).";
 	CoreAssert asserter{regEvent.getCore(), suRoot, subscriberA.mSuRoot, subscriberB.mSuRoot};
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(!subscriptionFromSubscriberA->isCompleted());
-		        FAIL_IF(subscriptionFromSubscriberA->getStatus() != 200);
-		        FAIL_IF(subscriberA.mTotalNotifyReceived != 1);
-		        FAIL_IF(!subscriptionFromSubscriberB->isCompleted());
-		        FAIL_IF(subscriptionFromSubscriberB->getStatus() != 200);
-		        FAIL_IF(subscriberB.mTotalNotifyReceived != 1);
-		        return ASSERTION_PASSED();
-	        },
-	        5s)
+	    .waitUntil(defaultLoopMinimumDuration() + 3s,
+	               [&]() {
+		               FAIL_IF(!subscriptionFromSubscriberA->isCompleted());
+		               FAIL_IF(subscriptionFromSubscriberA->getStatus() != 200);
+		               FAIL_IF(subscriberA.mTotalNotifyReceived != 1);
+		               FAIL_IF(!subscriptionFromSubscriberB->isCompleted());
+		               FAIL_IF(subscriptionFromSubscriberB->getStatus() != 200);
+		               FAIL_IF(subscriberB.mTotalNotifyReceived != 1);
+		               return ASSERTION_PASSED();
+	               })
 	    .hard_assert_passed();
 
 	SLOGD << "7. Add a new contact and simulate a Redis PUBLISH (as another Flexisip instance would).";
 	inserter.insert({.uniqueId = rsg.generate(25)});
-	asserter.iterateUpTo(10, [&] { return LOOP_ASSERTION(inserter.finished()); }).assert_passed();
+	asserter.wait([&] { return LOOP_ASSERTION(inserter.finished()); }).assert_passed();
 
 	RedisSyncContext ctx{redisConnect("localhost", redis.port())};
 	ctx.command("PUBLISH %s %s", topic.asString().c_str(), "new-device");
 
 	SLOGD << "8. Both subscribers should receive the updated reginfo (2 NOTIFYs each).";
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(subscriberA.mTotalNotifyReceived != 2);
-		        FAIL_IF(subscriberB.mTotalNotifyReceived != 2);
-		        return ASSERTION_PASSED();
-	        },
-	        5s)
+	    .waitUntil(defaultLoopMinimumDuration() + 3s,
+	               [&]() {
+		               FAIL_IF(subscriberA.mTotalNotifyReceived != 2);
+		               FAIL_IF(subscriberB.mTotalNotifyReceived != 2);
+		               return ASSERTION_PASSED();
+	               })
 	    .hard_assert_passed();
 
 	// Unsubscribe both subscribers from the topic.
@@ -676,16 +621,14 @@ void multipleSubscribersWithRedisPublish() {
 	const auto unsubscriptionFromSubscriberB = subscriberB.unsubscribe(aorOfInterest, regEventUri);
 
 	asserter
-	    .iterateUpTo(
-	        32,
-	        [&]() {
-		        FAIL_IF(!unsubscriptionFromSubscriberA->isCompleted());
-		        FAIL_IF(unsubscriptionFromSubscriberA->getStatus() != 200);
-		        FAIL_IF(!unsubscriptionFromSubscriberB->isCompleted());
-		        FAIL_IF(unsubscriptionFromSubscriberB->getStatus() != 200);
-		        return ASSERTION_PASSED();
-	        },
-	        5s)
+	    .waitUntil(defaultLoopMinimumDuration() + 3s,
+	               [&]() {
+		               FAIL_IF(!unsubscriptionFromSubscriberA->isCompleted());
+		               FAIL_IF(unsubscriptionFromSubscriberA->getStatus() != 200);
+		               FAIL_IF(!unsubscriptionFromSubscriberB->isCompleted());
+		               FAIL_IF(unsubscriptionFromSubscriberB->getStatus() != 200);
+		               return ASSERTION_PASSED();
+	               })
 	    .hard_assert_passed();
 }
 

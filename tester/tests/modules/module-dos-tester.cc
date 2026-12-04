@@ -94,18 +94,14 @@ void ban() {
 
 	auto nbRequests = 0;
 	CoreAssert{server}
-	    .iterateUpTo(
-	        2 * maxNbRequests,
-	        [&client, requests, &nbRequests, &serverUri, &testExecutor]() {
-		        if (nbRequests >= maxNbRequests)
-			        throw runtime_error("no more requests available, this should not happen");
+	    .wait([&client, requests, &nbRequests, &serverUri, &testExecutor]() {
+		    if (nbRequests >= maxNbRequests) throw runtime_error("no more requests available, this should not happen");
 
-		        std::ignore = client.createOutgoingTransaction(requests[nbRequests++], serverUri);
-		        if (testExecutor->banIPCalls >= 1) return ASSERTION_PASSED();
+		    std::ignore = client.createOutgoingTransaction(requests[nbRequests++], serverUri);
+		    if (testExecutor->banIPCalls >= 1) return ASSERTION_PASSED();
 
-		        return ASSERTION_FAILED("failed to ban IP address in given amount of time");
-	        },
-	        2 * timePeriod)
+		    return ASSERTION_FAILED("failed to ban IP address in given amount of time");
+	    })
 	    .assert_passed();
 
 	BC_ASSERT_GREATER_STRICT(testExecutor->banIPCalls, 0, int, "%i");

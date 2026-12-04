@@ -452,12 +452,10 @@ void globalTestMultipleDevices() {
 	SLOGD << "Step 7: Assert that db fork is still present because some devices are offline, message fork is destroyed "
 	         "because message is saved";
 	asserter
-	    .iterateUpTo(
-	        128,
-	        [&moduleRouter] {
-		        return LOOP_ASSERTION(moduleRouter->mStats.mForkStats->mCountMessageForks->finish->read() == 2);
-	        },
-	        3s)
+	    .waitUntil(defaultLoopMinimumDuration() * 1.5,
+	               [&moduleRouter] {
+		               return LOOP_ASSERTION(moduleRouter->mStats.mForkStats->mCountMessageForks->finish->read() == 2);
+	               })
 	    .assert_passed();
 	BC_ASSERT_CPP_EQUAL(moduleRouter->mStats.mForkStats->mCountMessageForks->start->read(), 2);
 	BC_ASSERT_CPP_EQUAL(moduleRouter->mStats.mForkStats->mCountMessageForks->finish->read(), 2);

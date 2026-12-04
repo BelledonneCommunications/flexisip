@@ -50,7 +50,7 @@ public:
 		executeScenario();
 
 		BcAssert asserter{[this] { mRoot->step(1ms); }};
-		BC_HARD_ASSERT_TRUE(asserter.iterateUpTo(10, [this] { return mHttpMock.getRequestReceivedCount() == 1; }));
+		BC_HARD_ASSERT_TRUE(asserter.wait([this] { return mHttpMock.getRequestReceivedCount() == 1; }));
 
 		mHttpMock.forceCloseServer();
 		mRoot->step(10ms); // needed to acknowledge mock server closing

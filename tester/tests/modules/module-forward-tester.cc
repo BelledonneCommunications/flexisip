@@ -190,7 +190,7 @@ void forwardMidDialogRequestPathIsNextHop() {
 	    .withGruu(true)
 	    .setPath(callee.path)
 	    .insert({.contact = callee.uri, .uniqueId = callee.uid});
-	BC_HARD_ASSERT(asserter.iterateUpTo(5, [&inserter]() { return inserter.finished(); }, 2s));
+	BC_HARD_ASSERT(asserter.wait([&inserter]() { return inserter.finished(); }));
 
 	stringstream request;
 	request << "BYE " << callee.aor << ";gr=" << callee.uid << " SIP/2.0\r\n"
@@ -255,7 +255,7 @@ void forwardMidDialogRequestPathIsUsSoUseContactUrl() {
 	    .withGruu(true)
 	    .setPath(callee.path)
 	    .insert({.contact = callee.uri, .uniqueId = callee.uid});
-	BC_HARD_ASSERT(asserter.iterateUpTo(5, [&inserter]() { return inserter.finished(); }, 2s));
+	BC_HARD_ASSERT(asserter.wait([&inserter]() { return inserter.finished(); }));
 
 	stringstream request;
 	request << "BYE " << callee.aor << ";gr=" << callee.uid << " SIP/2.0\r\n"

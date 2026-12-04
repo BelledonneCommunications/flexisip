@@ -575,7 +575,7 @@ void minExpires() {
 	auto transaction =
 	    client.createOutgoingTransaction(validRequest.str(), "sip:127.0.0.1:"s + proxyServer.getFirstPort());
 
-	CoreAssert{proxyServer}.iterateUpTo(5, [&transaction] { return transaction->isCompleted(); }, 2s).assert_passed();
+	CoreAssert{proxyServer}.wait([&transaction] { return transaction->isCompleted(); }).assert_passed();
 
 	BC_ASSERT_CPP_EQUAL(transaction->getStatus(), 200);
 	auto response = transaction->getResponse();
@@ -620,7 +620,7 @@ void registerUserWithTooManyContactHeaders() {
 	auto client = NtaAgent{proxy.getRoot(), "sip:127.0.0.1:0"};
 	auto transaction = client.createOutgoingTransaction(std::move(request), proxyUri);
 
-	CoreAssert{proxy}.iterateUpTo(32, [&transaction]() { return transaction->isCompleted(); }, 2s).assert_passed();
+	CoreAssert{proxy}.wait([&transaction]() { return transaction->isCompleted(); }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(transaction->getStatus(), 403);
 }
 
@@ -660,7 +660,7 @@ void clientCanDeleteExistingBindingWhenRegistering() {
 	auto client = NtaAgent{proxy.getRoot(), "sip:127.0.0.1:0"};
 	auto transaction = client.createOutgoingTransaction(std::move(request), proxyUri);
 
-	asserter.iterateUpTo(16, [&transaction]() { return transaction->isCompleted(); }).assert_passed();
+	asserter.wait([&transaction]() { return transaction->isCompleted(); }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(transaction->getStatus(), 200);
 
 	BC_HARD_ASSERT_CPP_EQUAL(records.size(), 1);
@@ -706,7 +706,7 @@ void registerSeveralContactsAtOnce() {
 	const auto clientSipUri = "sip:user@127.0.0.1:"s + client.getFirstPort();
 	auto transaction = client.createOutgoingTransaction(std::move(request), proxyUri);
 
-	asserter.iterateUpTo(16, [&transaction]() { return transaction->isCompleted(); }).assert_passed();
+	asserter.wait([&transaction]() { return transaction->isCompleted(); }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(transaction->getStatus(), 200);
 
 	const auto& regDb = proxy.getAgent()->getRegistrarDb();
@@ -770,7 +770,7 @@ void missingExpiresHeaderWithWildcardContactHeader() {
 
 	auto transaction = client.createOutgoingTransaction(std::move(request), proxyUri);
 
-	asserter.iterateUpTo(16, [&transaction]() { return transaction->isCompleted(); }).assert_passed();
+	asserter.wait([&transaction]() { return transaction->isCompleted(); }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(transaction->getStatus(), 400);
 
 	BC_ASSERT_CPP_EQUAL(records.size(), 1);
@@ -812,7 +812,7 @@ void wildcardContactHeaderWithoutBinding() {
 	auto client = NtaAgent{proxy.getRoot(), "sip:127.0.0.1:0"};
 	auto transaction = client.createOutgoingTransaction(std::move(request), proxyUri);
 
-	asserter.iterateUpTo(16, [&transaction]() { return transaction->isCompleted(); }, 200ms).assert_passed();
+	asserter.wait([&transaction]() { return transaction->isCompleted(); }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(transaction->getStatus(), 404);
 }
 
@@ -860,7 +860,7 @@ void correctWildcardContactHeaderUsage() {
 
 	auto transaction = client.createOutgoingTransaction(std::move(request), proxyUri);
 
-	asserter.iterateUpTo(16, [&transaction]() { return transaction->isCompleted(); }).assert_passed();
+	asserter.wait([&transaction]() { return transaction->isCompleted(); }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(transaction->getStatus(), 200);
 
 	BC_ASSERT_CPP_EQUAL(records.size(), 0);
@@ -900,7 +900,7 @@ void registerWithoutExpiryValueInRequest() {
 
 	auto transaction = client.createOutgoingTransaction(std::move(request), proxyUri);
 
-	asserter.iterateUpTo(16, [&transaction]() { return transaction->isCompleted(); }).assert_passed();
+	asserter.wait([&transaction]() { return transaction->isCompleted(); }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(transaction->getStatus(), 200);
 
 	const auto& regDb = proxy.getAgent()->getRegistrarDb();
@@ -957,9 +957,9 @@ void uniqueEntryForSubsequentExactSameRegistrationsWithoutSipInstance() {
 
 		auto transaction = client.createOutgoingTransaction(std::move(request), proxyUri);
 
-		asserter.iterateUpTo(16, [&transaction] { return transaction->isCompleted(); }).hard_assert_passed();
+		asserter.wait([&transaction] { return transaction->isCompleted(); }).hard_assert_passed();
 		port = client.getFirstPort(); // Reuse the port from the first client for further registration attempts.
-		asserter.iterateUpTo(16, [&] { return LOOP_ASSERTION(contactRegistered); }).hard_assert_passed();
+		asserter.wait([&] { return LOOP_ASSERTION(contactRegistered); }).hard_assert_passed();
 	};
 
 	const auto dbListener = make_shared<ContactRegisteredCallback>(

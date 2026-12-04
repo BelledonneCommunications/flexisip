@@ -213,9 +213,7 @@ void flexisipCliDotPy() {
 			return handle.recv(0xFFFF);
 		});
 
-		asserter.iterateUpTo(
-		            7, [&fut] { return LOOP_ASSERTION(fut.wait_for(0s) == future_status::ready); }, 2s)
-		    .hard_assert_passed();
+		asserter.wait([&fut] { return LOOP_ASSERTION(fut.wait_for(0s) == future_status::ready); }).hard_assert_passed();
 
 		return fut.get();
 	};
@@ -412,7 +410,7 @@ void flexisipCliDotPy() {
 		BC_ASSERT(StringUtils::startsWith(uid, "fs-cli-gen"));
 
 		regDb.fetch(SipUri(aor4), listener);
-		BC_HARD_ASSERT(asserter.iterateUpTo(7, [&record = listener->mRecord] { return !!record; }));
+		BC_HARD_ASSERT(asserter.wait([&record = listener->mRecord] { return !!record; }));
 
 		const auto& fetchedContacts = listener->mRecord->getExtendedContacts();
 		BC_HARD_ASSERT_CPP_EQUAL(fetchedContacts.size(), 1);

@@ -116,9 +116,7 @@ void collectAndParseDataFromSocket() {
 	requestRegister->makeAndInsert<SipHeaderExpires>(10);
 	const auto registration = client.createOutgoingTransaction(std::move(requestRegister), routeUri);
 
-	asserter.iterateUpTo(
-	            0x20, [&registration] { return LOOP_ASSERTION(registration->isCompleted()); }, 100ms)
-	    .hard_assert_passed();
+	asserter.wait([&registration] { return LOOP_ASSERTION(registration->isCompleted()); }).hard_assert_passed();
 
 	// Send requests to UAS.
 	vector<shared_ptr<NtaOutgoingTransaction>> transactions{};
@@ -139,15 +137,12 @@ void collectAndParseDataFromSocket() {
 	}
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&transactions] {
-		        for (const auto& transaction : transactions) {
-			        FAIL_IF(!transaction->isCompleted());
-		        }
-		        return ASSERTION_PASSED();
-	        },
-	        500ms)
+	    .wait([&transactions] {
+		    for (const auto& transaction : transactions) {
+			    FAIL_IF(!transaction->isCompleted());
+		    }
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Keep this so if the CoreAssert fails we can get debug information from these checks.
@@ -189,14 +184,11 @@ void collectAndTryToParseSIPMessageThatExceedsMsgMaxsize() {
 	BC_HARD_ASSERT(clientConnectionToServerIsAlive() == true);
 
 	CoreAssert<kNoSleep>{suRoot}
-	    .iterateUpTo(
-	        0x20,
-	        [&] {
-		        FAIL_IF(clientConnectionToServerIsAlive());
-		        FAIL_IF(transaction->isCompleted());
-		        return ASSERTION_PASSED();
-	        },
-	        100ms)
+	    .wait([&] {
+		    FAIL_IF(clientConnectionToServerIsAlive());
+		    FAIL_IF(transaction->isCompleted());
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 
@@ -231,14 +223,11 @@ void connectionToServerIsRemovedAfterIdleTimeoutTriggers() {
 	// Verify it is now disconnected, closed from the server because of inactivity.
 	vector<char> data{};
 	CoreAssert{proxy}
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        std::ignore = connection->read(data, 32);
-		        FAIL_IF(connection->isConnected());
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    std::ignore = connection->read(data, 32);
+		    FAIL_IF(connection->isConnected());
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 

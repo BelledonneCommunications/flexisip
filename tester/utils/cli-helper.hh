@@ -77,8 +77,9 @@ public:
 			return output;
 		});
 
-		asserter.iterateUpTo(
-		            33, [&fut] { return LOOP_ASSERTION(fut.wait_for(0s) == future_status::ready); }, 7s)
+		asserter
+		    .waitUntil(defaultLoopMinimumDuration() + 5s,
+		               [&fut] { return LOOP_ASSERTION(fut.wait_for(0s) == future_status::ready); })
 		    .hard_assert_passed();
 
 		return fut.get();

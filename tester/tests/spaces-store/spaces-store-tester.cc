@@ -265,9 +265,7 @@ void createSpacesStoreWithFlexiapi() {
 
 	// Check initial request made by the SpacesStore to /api/spaces
 	CoreAssert asserter{sofiaRoot};
-	asserter
-	    .iterateUpTo(
-	        10, [&spacesStore, &subDomain] { return LOOP_ASSERTION(spacesStore->hasDomain(subDomain)); }, 200ms)
+	asserter.wait([&spacesStore, &subDomain] { return LOOP_ASSERTION(spacesStore->hasDomain(subDomain)); })
 	    .hard_assert_passed();
 
 	// Check that subdomains use their own FlexiAPI client
@@ -278,9 +276,7 @@ void createSpacesStoreWithFlexiapi() {
 	    [](const std::shared_ptr<HttpMessage>&, const std::shared_ptr<HttpResponse>&) {},
 	    [](const std::shared_ptr<HttpMessage>&) {});
 
-	asserter
-	    .iterateUpTo(
-	        10, [&subDomainServer] { return LOOP_ASSERTION(subDomainServer->getRequestReceivedCount() == 1); }, 200ms)
+	asserter.wait([&subDomainServer] { return LOOP_ASSERTION(subDomainServer->getRequestReceivedCount() == 1); })
 	    .assert_passed();
 }
 
@@ -393,16 +389,13 @@ void spacesObserver() {
 	auto expectedNewDomains = vector<string>{"willbedeleted.org", "willbemodified.org", "wontbemodified.org"};
 	ranges::sort(expectedNewDomains);
 	asserter
-	    .iterateUpTo(
-	        10,
-	        [&observer, expectedNewDomains] {
-		        FAIL_IF(observer->getUpdateCount() != 1);
-		        FAIL_IF(observer->getNewDomains() != expectedNewDomains);
-		        FAIL_IF(!observer->getModifiedDomains().empty());
-		        FAIL_IF(!observer->getRemovedDomains().empty());
-		        return ASSERTION_PASSED();
-	        },
-	        200ms)
+	    .wait([&observer, expectedNewDomains] {
+		    FAIL_IF(observer->getUpdateCount() != 1);
+		    FAIL_IF(observer->getNewDomains() != expectedNewDomains);
+		    FAIL_IF(!observer->getModifiedDomains().empty());
+		    FAIL_IF(!observer->getRemovedDomains().empty());
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Update domains on the mock server
@@ -448,16 +441,13 @@ void spacesObserver() {
 	auto expectedModifiedDomains = vector<string>{"willbemodified.org"};
 	auto expectedRemovedDomains = vector<string>{"willbedeleted.org"};
 	asserter
-	    .iterateUpTo(
-	        10,
-	        [&observer, &expectedNewDomains, &expectedModifiedDomains, &expectedRemovedDomains] {
-		        FAIL_IF(observer->getUpdateCount() != 2);
-		        FAIL_IF(observer->getNewDomains() != expectedNewDomains);
-		        FAIL_IF(observer->getModifiedDomains() != expectedModifiedDomains);
-		        FAIL_IF(observer->getRemovedDomains() != expectedRemovedDomains);
-		        return ASSERTION_PASSED();
-	        },
-	        200ms)
+	    .wait([&observer, &expectedNewDomains, &expectedModifiedDomains, &expectedRemovedDomains] {
+		    FAIL_IF(observer->getUpdateCount() != 2);
+		    FAIL_IF(observer->getNewDomains() != expectedNewDomains);
+		    FAIL_IF(observer->getModifiedDomains() != expectedModifiedDomains);
+		    FAIL_IF(observer->getRemovedDomains() != expectedRemovedDomains);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 }
 

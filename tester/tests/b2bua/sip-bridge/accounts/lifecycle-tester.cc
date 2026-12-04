@@ -100,19 +100,16 @@ void disableAccountsUnregistrationOnServerShutdown() {
 	b2buaServer->init();
 
 	CoreAssert(proxy, b2buaLoop)
-	    .iterateUpTo(
-	        5,
-	        [&sipProviders =
-	             dynamic_cast<const b2bua::bridge::SipBridge&>(b2buaServer->getApplication()).getProviders()] {
-		        for (const auto& provider : sipProviders) {
-			        for (const auto& [_, account] : provider.getAccountPool()) {
-				        FAIL_IF(!account->isAvailable());
-			        }
-		        }
-		        // b2bua accounts registered
-		        return ASSERTION_PASSED();
-	        },
-	        70ms)
+	    .wait([&sipProviders =
+	               dynamic_cast<const b2bua::bridge::SipBridge&>(b2buaServer->getApplication()).getProviders()] {
+		    for (const auto& provider : sipProviders) {
+			    for (const auto& [_, account] : provider.getAccountPool()) {
+				    FAIL_IF(!account->isAvailable());
+			    }
+		    }
+		    // b2bua accounts registered
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Graceful async shutdown.
@@ -121,11 +118,7 @@ void disableAccountsUnregistrationOnServerShutdown() {
 	    dynamic_cast<const RegistrarDbInternal&>(proxy.getRegistrarDb()->getRegistrarBackend()).getAllRecords();
 	BC_ASSERT_CPP_EQUAL(registeredUsers.size(), 2);
 
-	constexpr static auto timeout = 500ms;
-	BcAssert()
-	    .iterateUpTo(
-	        1, [&asyncCleanup]() { return LOOP_ASSERTION(asyncCleanup->finished()); }, timeout)
-	    .assert_passed();
+	BcAssert().wait([&asyncCleanup]() { return LOOP_ASSERTION(asyncCleanup->finished()); }).assert_passed();
 	proxy.getRoot()->step(1ms);
 	BC_ASSERT_CPP_EQUAL(registeredUsers.size(), 2);
 }

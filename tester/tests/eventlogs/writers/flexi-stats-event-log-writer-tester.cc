@@ -116,8 +116,7 @@ void callStartedAndEnded(std::map<std::string, std::string>& customConfigs) {
 	// expect to received 3 event logs: INVITE, 180 Ringing, 200 OK
 
 	BcAssert asserter{[&proxy] { proxy->getRoot()->step(10ms); }};
-	BC_HARD_ASSERT_TRUE(
-	    asserter.iterateUpTo(5, [&flexiapiServer] { return flexiapiServer->getRequestReceivedCount() == 3; }));
+	BC_HARD_ASSERT_TRUE(asserter.wait([&flexiapiServer] { return flexiapiServer->getRequestReceivedCount() == 3; }));
 
 	const auto startedEvent = flexiapiServer->popRequestReceived();
 	BC_HARD_ASSERT(startedEvent != nullptr);
@@ -177,8 +176,7 @@ void callStartedAndEnded(std::map<std::string, std::string>& customConfigs) {
 
 	tony.endCurrentCall(mike);
 
-	BC_HARD_ASSERT_TRUE(
-	    asserter.iterateUpTo(10, [&flexiapiServer] { return flexiapiServer->getRequestReceivedCount() == 1; }));
+	BC_HARD_ASSERT_TRUE(asserter.wait([&flexiapiServer] { return flexiapiServer->getRequestReceivedCount() == 1; }));
 
 	const auto endedEvent = flexiapiServer->popRequestReceived();
 	BC_ASSERT_CPP_EQUAL(endedEvent->method, "PATCH");
@@ -242,14 +240,13 @@ void messageSentAndReceived() {
 
 	directChat->createMessageFromUtf8("We're out of lemon tea...")->send();
 	asserter
-	    .iterateUpTo(12,
-	                 [&forkMessageContextsStats, &flexiapiServer]() {
-		                 FAIL_IF(flexiapiServer->getRequestReceivedCount() < 2 /* Sent + Delivered */);
-		                 const auto started = forkMessageContextsStats->start->read();
-		                 FAIL_IF(started < 1 /* 1 MSG */);
-		                 FAIL_IF(forkMessageContextsStats->finish->read() != started);
-		                 return ASSERTION_PASSED();
-	                 })
+	    .wait([&forkMessageContextsStats, &flexiapiServer]() {
+		    FAIL_IF(flexiapiServer->getRequestReceivedCount() < 2 /* Sent + Delivered */);
+		    const auto started = forkMessageContextsStats->start->read();
+		    FAIL_IF(started < 1 /* 1 MSG */);
+		    FAIL_IF(forkMessageContextsStats->finish->read() != started);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	BC_HARD_ASSERT_CPP_EQUAL(flexiapiServer->getRequestReceivedCount(), 2);
@@ -352,16 +349,13 @@ void messageDeviceUnavailable() {
 
 	directChat->createMessageFromUtf8("'Wish I had portal gun")->send();
 	asserter
-	    .iterateUpTo(
-	        8,
-	        [&forkMessageContextsStats, &mainDomainServer, &testDomainServer]() {
-		        FAIL_IF(mainDomainServer->getRequestReceivedCount() < 3 /* Sent + Delivered x 2 */);
-		        FAIL_IF(testDomainServer->getRequestReceivedCount() < 3 /* Should receive the same */);
-		        const auto started = forkMessageContextsStats->start->read();
-		        FAIL_IF(started < 1 /* 1 MSG */);
-		        return ASSERTION_PASSED();
-	        },
-	        1s)
+	    .wait([&forkMessageContextsStats, &mainDomainServer, &testDomainServer]() {
+		    FAIL_IF(mainDomainServer->getRequestReceivedCount() < 3 /* Sent + Delivered x 2 */);
+		    FAIL_IF(testDomainServer->getRequestReceivedCount() < 3 /* Should receive the same */);
+		    const auto started = forkMessageContextsStats->start->read();
+		    FAIL_IF(started < 1 /* 1 MSG */);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	BC_HARD_ASSERT_CPP_EQUAL(mainDomainServer->getRequestReceivedCount(), 3);
@@ -460,19 +454,16 @@ void messageDeviceUnavailable() {
 
 	mikeDesktop.reconnect();
 	asserter
-	    .iterateUpTo(
-	        4,
-	        [&forkMessageContextsStats, &mainDomainServer, &testDomainServer,
-	         &mikeDesktopAccount = *mikeDesktop.getAccount()]() {
-		        FAIL_IF(mikeDesktopAccount.getState() != linphone::RegistrationState::Ok);
-		        FAIL_IF(mainDomainServer->getRequestReceivedCount() < 1);
-		        FAIL_IF(testDomainServer->getRequestReceivedCount() < 1);
-		        const auto started = forkMessageContextsStats->start->read();
-		        FAIL_IF(started < 1);
-		        FAIL_IF(forkMessageContextsStats->finish->read() != started);
-		        return ASSERTION_PASSED();
-	        },
-	        1s)
+	    .wait([&forkMessageContextsStats, &mainDomainServer, &testDomainServer,
+	           &mikeDesktopAccount = *mikeDesktop.getAccount()]() {
+		    FAIL_IF(mikeDesktopAccount.getState() != linphone::RegistrationState::Ok);
+		    FAIL_IF(mainDomainServer->getRequestReceivedCount() < 1);
+		    FAIL_IF(testDomainServer->getRequestReceivedCount() < 1);
+		    const auto started = forkMessageContextsStats->start->read();
+		    FAIL_IF(started < 1);
+		    FAIL_IF(forkMessageContextsStats->finish->read() != started);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	BC_HARD_ASSERT_CPP_EQUAL(mainDomainServer->getRequestReceivedCount(), 1);

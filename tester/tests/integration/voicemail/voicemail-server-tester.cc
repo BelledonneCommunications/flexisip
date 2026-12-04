@@ -91,19 +91,17 @@ void answerCallThenHangUp() {
 	bool wasAnswered{}, audioReceived{};
 
 	wasAnswered = asserter
-	                  .iterateUpTo(
-	                      10,
-	                      [&call, &wasAnswered, &audioReceived] {
-		                      const auto state = call->getState();
+	                  .waitUntil(defaultLoopMinimumDuration() + 2s,
+	                             [&call, &wasAnswered, &audioReceived] {
+		                             const auto state = call->getState();
 
-		                      wasAnswered |= (state == linphone::Call::State::StreamsRunning);
-		                      FAIL_IF(!wasAnswered);
-		                      // With empty audio content the download bandwidth is 23.2816
-		                      audioReceived |= (call->getAudioStats()->getDownloadBandwidth() > 25);
-		                      FAIL_IF(!audioReceived);
-		                      return LOOP_ASSERTION(state >= linphone::Call::State::End);
-	                      },
-	                      4s)
+		                             wasAnswered |= (state == linphone::Call::State::StreamsRunning);
+		                             FAIL_IF(!wasAnswered);
+		                             // With empty audio content the download bandwidth is 23.2816
+		                             audioReceived |= (call->getAudioStats()->getDownloadBandwidth() > 25);
+		                             FAIL_IF(!audioReceived);
+		                             return LOOP_ASSERTION(state >= linphone::Call::State::End);
+	                             })
 	                  .assert_passed();
 
 	std::ignore = voicemail->stop();
@@ -234,25 +232,23 @@ void answerCallRecordVoicemail() {
 	bool wasAnswered{}, audioReceived{};
 
 	wasAnswered = asserter
-	                  .iterateUpTo(
-	                      5,
-	                      [&call, &wasAnswered, &audioReceived] {
-		                      const auto state = call->getState();
+	                  .waitUntil(defaultLoopMinimumDuration() + 3s,
+	                             [&call, &wasAnswered, &audioReceived] {
+		                             const auto state = call->getState();
 
-		                      wasAnswered |= (state == linphone::Call::State::StreamsRunning);
-		                      FAIL_IF(!wasAnswered);
-		                      // With empty audio content the download bandwidth is 23.2816
-		                      audioReceived |= (call->getAudioStats()->getDownloadBandwidth() > 25);
-		                      FAIL_IF(!audioReceived);
-		                      // Wait until announce is finished
-		                      return LOOP_ASSERTION(call->getAudioStats()->getDownloadBandwidth() < 23);
-	                      },
-	                      5s)
+		                             wasAnswered |= (state == linphone::Call::State::StreamsRunning);
+		                             FAIL_IF(!wasAnswered);
+		                             // With empty audio content the download bandwidth is 23.2816
+		                             audioReceived |= (call->getAudioStats()->getDownloadBandwidth() > 25);
+		                             FAIL_IF(!audioReceived);
+		                             // Wait until announce is finished
+		                             return LOOP_ASSERTION(call->getAudioStats()->getDownloadBandwidth() < 23);
+	                             })
 	                  .assert_passed();
 	BC_ASSERT_CPP_EQUAL(wasAnswered, true);
 	call->terminate();
 
-	std::ignore = asserter.iterateUpTo(5, [&fileUploaded] { return LOOP_ASSERTION(fileUploaded); }, 2s).assert_passed();
+	std::ignore = asserter.wait([&fileUploaded] { return LOOP_ASSERTION(fileUploaded); }).assert_passed();
 
 	std::ignore = voicemail->stop();
 	httpServer->forceCloseServer();
@@ -326,9 +322,7 @@ void answerCallThenHangUpBeforeAnnounce() {
 	BC_HARD_ASSERT(call != nullptr);
 	auto observer = make_shared<CallHandlerObserverForTest>();
 
-	asserter
-	    .iterateUpTo(
-	        10, [&call] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::StreamsRunning); }, 500ms)
+	asserter.wait([&call] { return LOOP_ASSERTION(call->getState() == linphone::Call::State::StreamsRunning); })
 	    .assert_passed();
 	auto handler = voicemail->getCallHandlers().begin()->second;
 	BC_HARD_ASSERT_CPP_NOT_EQUAL(handler, nullptr);
@@ -336,15 +330,13 @@ void answerCallThenHangUpBeforeAnnounce() {
 
 	call->terminate();
 	asserter
-	    .iterateUpTo(
-	        10,
-	        [&call, &observer] {
-		        const auto state = call->getState();
+	    .waitUntil(defaultLoopMinimumDuration() + 2s,
+	               [&call, &observer] {
+		               const auto state = call->getState();
 
-		        FAIL_IF(state != linphone::Call::State::End && state != linphone::Call::State::Released);
-		        return LOOP_ASSERTION(observer->isCallHandled());
-	        },
-	        4s)
+		               FAIL_IF(state != linphone::Call::State::End && state != linphone::Call::State::Released);
+		               return LOOP_ASSERTION(observer->isCallHandled());
+	               })
 	    .assert_passed();
 
 	std::ignore = voicemail->stop();
@@ -395,21 +387,16 @@ void transportInitialization() {
 
 	const auto transaction = client.createOutgoingTransaction(msg.msgAsString(), serverUri);
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&transaction]() { return LOOP_ASSERTION(transaction->isCompleted() and transaction->getStatus() == 200); },
-	        100ms)
+	    .wait(
+	        [&transaction]() { return LOOP_ASSERTION(transaction->isCompleted() and transaction->getStatus() == 200); })
 	    .assert_passed();
 
 	const auto transactionWrongAddress = client.createOutgoingTransaction(msg.msgAsString(), serverUriWrongAddress);
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&transactionWrongAddress]() {
-		        return LOOP_ASSERTION(transactionWrongAddress->isCompleted() and
-		                              transactionWrongAddress->getStatus() == 503);
-	        },
-	        100ms)
+	    .wait([&transactionWrongAddress]() {
+		    return LOOP_ASSERTION(transactionWrongAddress->isCompleted() and
+		                          transactionWrongAddress->getStatus() == 503);
+	    })
 	    .assert_passed();
 
 	// Currently, "stop()" always  returns nullptr

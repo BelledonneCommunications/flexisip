@@ -63,7 +63,7 @@ struct ProxyServer {
 		        const auto* uri = contact->m_url;
 		        BC_HARD_ASSERT(uri != nullptr);
 		        if ((sip->sip_expires && sip->sip_expires->ex_delta == 0) ||
-				    (contact->m_expires && contact->m_expires == "0"sv)) {
+		            (contact->m_expires && contact->m_expires == "0"sv)) {
 			        unregisters.emplace_back(uri);
 		        } else {
 			        registers.emplace_back(uri);
@@ -443,7 +443,7 @@ void accountCreation() {
 	auto pool = make_optional<AccountPool>(proxy.getRoot(), b2bua, "createAccountTest", poolConfig,
 	                                       make_unique<StaticAccountLoader>(std::move(accounts)));
 	BC_HARD_ASSERT(pool->allAccountsLoaded());
-	asserter.iterateUpTo(3, [&]() { return LOOP_ASSERTION(servers.registers.size() == 1); }, 200ms).assert_passed();
+	asserter.wait([&]() { return LOOP_ASSERTION(servers.registers.size() == 1); }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(servers.registers.size(), 1);
 }
 
@@ -484,14 +484,11 @@ void accountCreationDifferentRegistrarAddresses() {
 
 	auto asserter = CoreAssert(proxyOne, b2buaOne, proxyTwo);
 	asserter
-	    .iterateUpTo(
-	        3,
-	        [&]() {
-		        FAIL_IF(serversOne.registers.size() != 1);
-		        FAIL_IF(serversTwo.registers.size() != 1);
-		        return ASSERTION_PASSED();
-	        },
-	        200ms)
+	    .wait([&]() {
+		    FAIL_IF(serversOne.registers.size() != 1);
+		    FAIL_IF(serversTwo.registers.size() != 1);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 	BC_ASSERT_CPP_EQUAL(serversOne.registers.size(), 1);
 	BC_ASSERT_CPP_EQUAL(serversTwo.registers.size(), 1);
@@ -542,7 +539,7 @@ void accountRegistrationThrottling() {
 	auto& registers = proxyServer.registers;
 	registers.clear();
 	// Let the Proxy receive the REGISTER requests
-	asserter.iterateUpTo(3, [&]() { return LOOP_ASSERTION(registers.size() == accountCount); }, 200ms).assert_passed();
+	asserter.wait([&]() { return LOOP_ASSERTION(registers.size() == accountCount); }).assert_passed();
 	BC_HARD_ASSERT_CPP_EQUAL(registers.size(), accountCount);
 	registers.clear();
 
@@ -552,12 +549,7 @@ void accountRegistrationThrottling() {
 	poolConfig.registrationThrottlingRateMs = 100;
 	pool.emplace(suRoot, core, "perfTestAccountPool", poolConfig, make_unique<StaticAccountLoader>(vector{accounts}));
 	BC_HARD_ASSERT(!pool->allAccountsLoaded());
-	const auto aBitMoreThanHalfway = accountCount / 2 + 2;
-	asserter
-	    .iterateUpTo(
-	        aBitMoreThanHalfway, [&]() { return LOOP_ASSERTION(3 < registers.size()); },
-	        aBitMoreThanHalfway * chrono::milliseconds(poolConfig.registrationThrottlingRateMs))
-	    .assert_passed();
+	asserter.wait([&]() { return LOOP_ASSERTION(3 < registers.size()); }).assert_passed();
 
 	if (registers.size() < 4 || 7 < registers.size()) {
 		auto msg = ostringstream();
@@ -617,9 +609,9 @@ public:
 	                                     const vector<std::pair<std::string, std::string>>& parameters = {})
 	    : proxy(parameters), core(proxy.makeB2buaCoreFromConfig()), dbAccounts(accounts),
 	      pool(proxy.proxy.getRoot(),
-		       core,
-		       "TestAccountPool",
-		       config::v2::AccountPool{
+	           core,
+	           "TestAccountPool",
+	           config::v2::AccountPool{
 	               .registrationRequired = true,
 	               .maxCallsPerLine = 100,
 	               .loader = {},
@@ -630,16 +622,13 @@ public:
 	           &sRedisServer->params) {};
 
 	auto allAccountsAvailable(BcAssert<>& asserter) {
-		auto result = asserter.iterateUpTo(
-		    dbAccounts.size() + 5,
-		    [this] {
-			    FAIL_IF(!pool.allAccountsLoaded());
-			    for (const auto& [_, account] : pool) {
-				    FAIL_IF(!account->isAvailable());
-			    }
-			    return ASSERTION_PASSED();
-		    },
-		    chrono::milliseconds(dbAccounts.size() * registerIntervalMs) + 1s);
+		auto result = asserter.wait([this] {
+			FAIL_IF(!pool.allAccountsLoaded());
+			for (const auto& [_, account] : pool) {
+				FAIL_IF(!account->isAvailable());
+			}
+			return ASSERTION_PASSED();
+		});
 		BC_HARD_ASSERT_CPP_EQUAL(pool.size(), accountCount);
 		return result;
 	}
@@ -707,13 +696,9 @@ void accountsUpdatedOnRedisResubscribe() {
 
 	// Pool detects the broken connection
 	const auto& pool = accountPool.pool;
-	asserter
-	    .iterateUpTo(
-	        3, [&]() { return LOOP_ASSERTION(!pool.allAccountsLoaded()); },
-	        sRedisServer->params.mSubSessionKeepAliveTimeout)
-	    .hard_assert_passed();
+	asserter.wait([&]() { return LOOP_ASSERTION(!pool.allAccountsLoaded()); }).hard_assert_passed();
 
-	asserter.iterateUpTo(3, [&]() { return LOOP_ASSERTION(!registers.empty()); }, 1s).assert_passed();
+	asserter.wait([&]() { return LOOP_ASSERTION(!registers.empty()); }).assert_passed();
 	if constexpr (registerIntervalMs == 0) {
 		// All operations are generated in the same loop iteration, and are received in one iteration
 		BC_ASSERT_CPP_EQUAL(registers.size(), accountsAdded + accountsUpdated);
@@ -725,13 +710,10 @@ void accountsUpdatedOnRedisResubscribe() {
 
 	// Accounts are reloaded
 	asserter
-	    .iterateUpTo(
-	        10,
-	        [&]() {
-		        FAIL_IF(registers.size() != accountsAdded + accountsUpdated);
-		        return LOOP_ASSERTION(unregisters.size() == accountsDeleted);
-	        },
-	        1s)
+	    .wait([&]() {
+		    FAIL_IF(registers.size() != accountsAdded + accountsUpdated);
+		    return LOOP_ASSERTION(unregisters.size() == accountsDeleted);
+	    })
 	    .assert_passed();
 	// Accounts have *not* been duplicated (+1 because of server's default account)
 	BC_HARD_ASSERT_CPP_EQUAL(core->getAccountList().size(), accountCount + 1);
@@ -860,7 +842,7 @@ void accountRegistrationOnAuthInfoUpdate() {
 		ready.command({"PUBLISH", "flexisip/B2BUA/account",
 		               R"({"username":"user","domain":"example.org","identifier":"userID"})"},
 		              {});
-		asserter.iterateUpTo(10, [&registers]() { return LOOP_ASSERTION(registers.size() == 1); }, 1s).assert_passed();
+		asserter.wait([&registers]() { return LOOP_ASSERTION(registers.size() == 1); }).assert_passed();
 
 		const auto& authInfo = accountPool.core->findAuthInfo("", uri.getUser(), uri.getHost());
 		BC_HARD_ASSERT(authInfo != nullptr);
@@ -876,7 +858,7 @@ void accountRegistrationOnAuthInfoUpdate() {
 		ready.command({"PUBLISH", "flexisip/B2BUA/account",
 		               R"({"username":"user","domain":"example.org","identifier":"userID"})"},
 		              {});
-		asserter.iterateUpTo(10, [&registers]() { return LOOP_ASSERTION(registers.size() == 1); }, 1s).assert_passed();
+		asserter.wait([&registers]() { return LOOP_ASSERTION(registers.size() == 1); }).assert_passed();
 		const auto& authInfo = accountPool.core->findAuthInfo("", uri.getUser(), uri.getHost());
 		BC_HARD_ASSERT(authInfo != nullptr);
 		BC_ASSERT_CPP_EQUAL(authInfo->getPassword(), account.getSecret());
@@ -963,7 +945,7 @@ void authInfoDeletionOnAccountRemoval() {
 		return any_of(deletedLinphoneAccounts.begin(), deletedLinphoneAccounts.end(),
 		              [&account](const shared_ptr<linphone::Account>& deletedAccount) {
 			              return deletedAccount->getParams()->getIdentityAddress()->getUsername() ==
-						         account.getUserId();
+			                     account.getUserId();
 		              });
 	};
 	// Remove accounts from the database.
@@ -971,16 +953,10 @@ void authInfoDeletionOnAccountRemoval() {
 		dbAccounts.erase(find_if(dbAccounts.begin(), dbAccounts.end(), predicate));
 
 	// Pool detects the broken connection.
-	asserter
-	    .iterateUpTo(
-	        3, [&] { return LOOP_ASSERTION(!pool.allAccountsLoaded()); },
-	        sRedisServer->params.mSubSessionKeepAliveTimeout)
-	    .hard_assert_passed();
+	asserter.wait([&] { return LOOP_ASSERTION(!pool.allAccountsLoaded()); }).hard_assert_passed();
 
 	// Make sure we received at least nbAccountsDeleted unREGISTER requests.
-	asserter.iterateUpTo(
-	            10, [&] { return LOOP_ASSERTION(proxy.unregisters.size() >= nbAccountsDeleted); }, 1s)
-	    .assert_passed();
+	asserter.wait([&] { return LOOP_ASSERTION(proxy.unregisters.size() >= nbAccountsDeleted); }).assert_passed();
 
 	BC_HARD_ASSERT_CPP_EQUAL(b2bua->getAccountList().size(), nbAccounts + 1 - nbAccountsDeleted);
 	// Verify that the B2BUA server correctly removed auth info.

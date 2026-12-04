@@ -84,7 +84,7 @@ void sipMessageRequestIntendedForChatroom(bool messageDatabaseEnabled, const str
 		        << "Content-Length: " << body.size() << "\r\n\r\n";
 		senderClient.sendRawRequest(request.str(), body);
 
-		asserter.iterateUpTo(128, [&] { return LOOP_ASSERTION(isRequestReceived == true); }, 2s).hard_assert_passed();
+		asserter.wait([&] { return LOOP_ASSERTION(isRequestReceived == true); }).hard_assert_passed();
 
 		BC_ASSERT_CPP_EQUAL(router->mStats.mForkStats->mCountForks->start->read(), 1);
 		BC_ASSERT_CPP_EQUAL(router->mStats.mForkStats->mCountForks->finish->read(), 1);
@@ -117,7 +117,7 @@ void sipMessageRequestIntendedForChatroom(bool messageDatabaseEnabled, const str
 		        << "Content-Length: " << body.size() << "\r\n\r\n";
 		senderClient.sendRawRequest(request.str(), body);
 
-		asserter.iterateUpTo(128, [&] { return LOOP_ASSERTION(isRequestReceived == true); }, 2s).hard_assert_passed();
+		asserter.wait([&] { return LOOP_ASSERTION(isRequestReceived == true); }).hard_assert_passed();
 
 		BC_ASSERT_CPP_EQUAL(router->mStats.mForkStats->mCountForks->start->read(), 2);
 		BC_ASSERT_CPP_EQUAL(router->mStats.mForkStats->mCountForks->finish->read(), 2);

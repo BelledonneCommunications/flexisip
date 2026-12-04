@@ -378,13 +378,10 @@ void userAgentHeader() {
 	caller.invite("sip:recipient@sip.example.org");
 
 	asserter
-	    .iterateUpTo(
-	        4,
-	        [&userAgentValue]() {
-		        FAIL_IF(userAgentValue == unexpected);
-		        return ASSERTION_PASSED();
-	        },
-	        1s)
+	    .wait([&userAgentValue]() {
+		    FAIL_IF(userAgentValue == unexpected);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 	BC_ASSERT_CPP_EQUAL(userAgentValue, expected);
 }
@@ -584,23 +581,18 @@ void pauseWithAudioInactive() {
 	BC_HARD_ASSERT(pauseeCall.has_value());
 	pauseeCall->accept();
 	asserter
-	    .iterateUpTo(
-	        8,
-	        [&pauserCall]() { return LOOP_ASSERTION(pauserCall->getState() == linphone::Call::State::StreamsRunning); },
-	        500ms)
+	    .wait(
+	        [&pauserCall]() { return LOOP_ASSERTION(pauserCall->getState() == linphone::Call::State::StreamsRunning); })
 	    .assert_passed();
 
 	// Pause call with a=inactive in SDP (initiated from Pauser).
 	callFromPauser->pause();
 	asserter
-	    .iterateUpTo(
-	        8,
-	        [&pauseeCall, &pauserCall]() {
-		        FAIL_IF(pauserCall->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(pauseeCall->getState() != linphone::Call::State::PausedByRemote);
-		        return ASSERTION_PASSED();
-	        },
-	        500ms)
+	    .wait([&pauseeCall, &pauserCall]() {
+		    FAIL_IF(pauserCall->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(pauseeCall->getState() != linphone::Call::State::PausedByRemote);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Check both clients are in the right call state.
@@ -681,23 +673,18 @@ void answerToPauseWithAudioInactive() {
 	BC_HARD_ASSERT(pauseeCall.has_value());
 	pauseeCall->accept();
 	asserter
-	    .iterateUpTo(
-	        8,
-	        [&pauserCall]() { return LOOP_ASSERTION(pauserCall->getState() == linphone::Call::State::StreamsRunning); },
-	        500ms)
+	    .wait(
+	        [&pauserCall]() { return LOOP_ASSERTION(pauserCall->getState() == linphone::Call::State::StreamsRunning); })
 	    .assert_passed();
 
 	// Pause call with a=sendonly in SDP. Pausee will answer to pause with a=inactive.
 	callFromPauser->pause();
 	asserter
-	    .iterateUpTo(
-	        8,
-	        [&pauseeCall, &pauserCall]() {
-		        FAIL_IF(pauseeCall->getState() != linphone::Call::State::PausedByRemote);
-		        FAIL_IF(pauserCall->getState() != linphone::Call::State::Paused);
-		        return ASSERTION_PASSED();
-	        },
-	        500ms)
+	    .wait([&pauseeCall, &pauserCall]() {
+		    FAIL_IF(pauseeCall->getState() != linphone::Call::State::PausedByRemote);
+		    FAIL_IF(pauserCall->getState() != linphone::Call::State::Paused);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Check both clients are in the right call state.
@@ -743,51 +730,42 @@ void terminateCallPausedOnBothSides() {
 	const auto pauseeCallFromPauser = pausee.getCurrentCall();
 	pauseeCallFromPauser->accept();
 	asserter
-	    .iterateUpTo(
-	        8,
-	        [&pauserCallToPausee, &pauseeCallFromPauser]() {
-		        FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(pauserCallToPausee->getAudioDirection() != linphone::MediaDirection::SendRecv);
+	    .wait([&pauserCallToPausee, &pauseeCallFromPauser]() {
+		    FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(pauserCallToPausee->getAudioDirection() != linphone::MediaDirection::SendRecv);
 
-		        FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::SendRecv);
-		        return ASSERTION_PASSED();
-	        },
-	        500ms)
+		    FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::SendRecv);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Pause call from "Pauser".
 	pauserCallToPausee->pause();
 
 	asserter
-	    .iterateUpTo(
-	        8,
-	        [&pauserCallToPausee, &pauseeCallFromPauser]() {
-		        FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(pauserCallToPausee->getAudioDirection() != linphone::MediaDirection::SendOnly);
+	    .wait([&pauserCallToPausee, &pauseeCallFromPauser]() {
+		    FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(pauserCallToPausee->getAudioDirection() != linphone::MediaDirection::SendOnly);
 
-		        FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::PausedByRemote);
-		        FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::RecvOnly);
-		        return ASSERTION_PASSED();
-	        },
-	        500ms)
+		    FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::PausedByRemote);
+		    FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::RecvOnly);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Pause call from "Pausee".
 	pauseeCallFromPauser->pause();
 
 	asserter
-	    .iterateUpTo(
-	        8,
-	        [&pauserCallToPausee, &pauseeCallFromPauser]() {
-		        FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(pauserCallToPausee->getAudioDirection() != linphone::MediaDirection::Inactive);
+	    .wait([&pauserCallToPausee, &pauseeCallFromPauser]() {
+		    FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(pauserCallToPausee->getAudioDirection() != linphone::MediaDirection::Inactive);
 
-		        FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::Inactive);
-		        return ASSERTION_PASSED();
-	        },
-	        500ms)
+		    FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::Inactive);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Terminate call.
@@ -795,14 +773,11 @@ void terminateCallPausedOnBothSides() {
 	else pauseeCallFromPauser->terminate();
 
 	asserter
-	    .iterateUpTo(
-	        8,
-	        [&pauserCallToPausee, &pauseeCallFromPauser]() {
-		        FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::Released);
-		        FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::Released);
-		        return ASSERTION_PASSED();
-	        },
-	        500ms)
+	    .wait([&pauserCallToPausee, &pauseeCallFromPauser]() {
+		    FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::Released);
+		    FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::Released);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 
@@ -840,55 +815,46 @@ void resumeCallPausedOnBothSides() {
 	pauseeCallFromPauser->accept();
 
 	asserter
-	    .iterateUpTo(
-	        8,
-	        [&pauserCallToPausee, &pauseeCallFromPauser]() {
-		        FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(pauserCallToPausee->getAudioDirection() != linphone::MediaDirection::SendRecv);
+	    .wait([&pauserCallToPausee, &pauseeCallFromPauser]() {
+		    FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(pauserCallToPausee->getAudioDirection() != linphone::MediaDirection::SendRecv);
 
-		        FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::SendRecv);
-		        return ASSERTION_PASSED();
-	        },
-	        500ms)
+		    FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::SendRecv);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Pause call from "Pauser".
 	pauserCallToPausee->pause();
 
 	asserter
-	    .iterateUpTo(
-	        8,
-	        [&pauserCallToPausee, &pauseeCallFromPauser]() {
-		        FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(pauserCallToPausee->getAudioDirection() != linphone::MediaDirection::SendOnly);
+	    .wait([&pauserCallToPausee, &pauseeCallFromPauser]() {
+		    FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(pauserCallToPausee->getAudioDirection() != linphone::MediaDirection::SendOnly);
 
-		        FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::PausedByRemote);
-		        if (pauseeAnswersWithAudioInactive == OnOff::On) {
-			        FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::Inactive);
-		        } else {
-			        FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::RecvOnly);
-		        }
-		        return ASSERTION_PASSED();
-	        },
-	        500ms)
+		    FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::PausedByRemote);
+		    if (pauseeAnswersWithAudioInactive == OnOff::On) {
+			    FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::Inactive);
+		    } else {
+			    FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::RecvOnly);
+		    }
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Pause call from "Pausee".
 	pauseeCallFromPauser->pause();
 
 	asserter
-	    .iterateUpTo(
-	        8,
-	        [&pauserCallToPausee, &pauseeCallFromPauser]() {
-		        FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(pauserCallToPausee->getAudioDirection() != linphone::MediaDirection::Inactive);
+	    .wait([&pauserCallToPausee, &pauseeCallFromPauser]() {
+		    FAIL_IF(pauserCallToPausee->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(pauserCallToPausee->getAudioDirection() != linphone::MediaDirection::Inactive);
 
-		        FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::Inactive);
-		        return ASSERTION_PASSED();
-	        },
-	        500ms)
+		    FAIL_IF(pauseeCallFromPauser->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(pauseeCallFromPauser->getAudioDirection() != linphone::MediaDirection::Inactive);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	const auto& resumerCall = (legThatInitiatedResume == PAUSER ? pauserCallToPausee : pauseeCallFromPauser);
@@ -898,38 +864,32 @@ void resumeCallPausedOnBothSides() {
 	resumerCall->resume();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&resumerCall, &resumeeCall]() {
-		        FAIL_IF(resumerCall->getState() != linphone::Call::State::PausedByRemote);
-		        FAIL_IF(resumerCall->getAudioDirection() != linphone::MediaDirection::RecvOnly);
+	    .wait([&resumerCall, &resumeeCall]() {
+		    FAIL_IF(resumerCall->getState() != linphone::Call::State::PausedByRemote);
+		    FAIL_IF(resumerCall->getAudioDirection() != linphone::MediaDirection::RecvOnly);
 
-		        FAIL_IF(resumeeCall->getState() != linphone::Call::State::Paused);
-		        if (pauseeAnswersWithAudioInactive == OnOff::On && legThatInitiatedResume == PAUSER) {
-			        FAIL_IF(resumeeCall->getAudioDirection() != linphone::MediaDirection::Inactive);
-		        } else {
-			        FAIL_IF(resumeeCall->getAudioDirection() != linphone::MediaDirection::SendOnly);
-		        }
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+		    FAIL_IF(resumeeCall->getState() != linphone::Call::State::Paused);
+		    if (pauseeAnswersWithAudioInactive == OnOff::On && legThatInitiatedResume == PAUSER) {
+			    FAIL_IF(resumeeCall->getAudioDirection() != linphone::MediaDirection::Inactive);
+		    } else {
+			    FAIL_IF(resumeeCall->getAudioDirection() != linphone::MediaDirection::SendOnly);
+		    }
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Resume call from "Resumee".
 	resumeeCall->resume();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&resumerCall, &resumeeCall]() {
-		        FAIL_IF(resumerCall->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(resumerCall->getAudioDirection() != linphone::MediaDirection::SendRecv);
+	    .wait([&resumerCall, &resumeeCall]() {
+		    FAIL_IF(resumerCall->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(resumerCall->getAudioDirection() != linphone::MediaDirection::SendRecv);
 
-		        FAIL_IF(resumeeCall->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(resumeeCall->getAudioDirection() != linphone::MediaDirection::SendRecv);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+		    FAIL_IF(resumeeCall->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(resumeeCall->getAudioDirection() != linphone::MediaDirection::SendRecv);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 
@@ -1009,12 +969,9 @@ void unknownMediaAttrAreFilteredOutOnReinvites() {
 	});
 
 	BC_ASSERT_ENUM_EQUAL(reinviterCall->getState(), linphone::Call::State::Updating);
-	ASSERT_PASSED(asserter.iterateUpTo(
-	    2,
-	    [&reinviterCall]() {
-		    return LOOP_ASSERTION(reinviterCall->getState() == linphone::Call::State::StreamsRunning);
-	    },
-	    150ms));
+	ASSERT_PASSED(asserter.wait([&reinviterCall]() {
+		return LOOP_ASSERTION(reinviterCall->getState() == linphone::Call::State::StreamsRunning);
+	}));
 	BC_ASSERT_CPP_EQUAL(customAttrInRequest, "found");
 	BC_ASSERT_CPP_EQUAL(customAttrInResponse, "not found");
 }
@@ -1108,14 +1065,11 @@ void blindCallTransferSuccessful() {
 	transferorCallFromTransferee->accept();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Attach a call listener to "Transferor's" call in order to verify receipt of NOTIFY requests.
@@ -1133,18 +1087,15 @@ void blindCallTransferSuccessful() {
 
 	// Verify that call between "Transferee" and "Transferor" is paused while waiting for "TransferTarget" answer.
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::PausedByRemote);
-		        FAIL_IF(transfereeCallToTransferTarget->getState() != linphone::Call::State::OutgoingRinging);
-		        FAIL_IF(transferTargetCallFromTransferee->getState() != linphone::Call::State::IncomingReceived);
-		        // Verify "Transferor" received NOTIFY 100 Trying.
-		        FAIL_IF(transferListener->mLastState != linphone::Call::State::OutgoingProgress);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::PausedByRemote);
+		    FAIL_IF(transfereeCallToTransferTarget->getState() != linphone::Call::State::OutgoingRinging);
+		    FAIL_IF(transferTargetCallFromTransferee->getState() != linphone::Call::State::IncomingReceived);
+		    // Verify "Transferor" received NOTIFY 100 Trying.
+		    FAIL_IF(transferListener->mLastState != linphone::Call::State::OutgoingProgress);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Verify content of "Referred-By" header.
@@ -1159,16 +1110,13 @@ void blindCallTransferSuccessful() {
 	transferListener->assertNotifyReceived(asserter, linphone::Call::State::Connected).assert_passed();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Released);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::Released);
-		        FAIL_IF(transfereeCallToTransferTarget->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(transferTargetCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Released);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::Released);
+		    FAIL_IF(transfereeCallToTransferTarget->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(transferTargetCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	BC_ASSERT(transferTarget.endCurrentCall(transferee));
@@ -1214,14 +1162,11 @@ void blindCallTransferDeclined() {
 	transferorCallFromTransferee->accept();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Attach a call listener to "Transferor's" call in order to verify receipt of NOTIFY requtests.
@@ -1239,18 +1184,15 @@ void blindCallTransferDeclined() {
 
 	// Verify that call between "Transferee" and "Transferor" is paused while waiting for "TransferTarget" answer.
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::PausedByRemote);
-		        FAIL_IF(transfereeCallToTransferTarget->getState() != linphone::Call::State::OutgoingRinging);
-		        FAIL_IF(transferTargetCallFromTransferee->getState() != linphone::Call::State::IncomingReceived);
-		        // Verify "Transferor" received NOTIFY 100 Trying.
-		        FAIL_IF(transferListener->mLastState != linphone::Call::State::OutgoingProgress);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::PausedByRemote);
+		    FAIL_IF(transfereeCallToTransferTarget->getState() != linphone::Call::State::OutgoingRinging);
+		    FAIL_IF(transferTargetCallFromTransferee->getState() != linphone::Call::State::IncomingReceived);
+		    // Verify "Transferor" received NOTIFY 100 Trying.
+		    FAIL_IF(transferListener->mLastState != linphone::Call::State::OutgoingProgress);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Verify content of "Referred-By" header.
@@ -1268,16 +1210,13 @@ void blindCallTransferDeclined() {
 	transfereeCallToTransferor->resume();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(transfereeCallToTransferTarget->getState() != linphone::Call::State::Released);
-		        FAIL_IF(transferTargetCallFromTransferee->getState() != linphone::Call::State::Released);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(transfereeCallToTransferTarget->getState() != linphone::Call::State::Released);
+		    FAIL_IF(transferTargetCallFromTransferee->getState() != linphone::Call::State::Released);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	BC_ASSERT(transferee.endCurrentCall(transferor));
@@ -1323,14 +1262,11 @@ void attendedCallTransferSuccessful() {
 	transferorCallFromTransferee->accept();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Create call from "Transferor" to "TransferTarget".
@@ -1343,16 +1279,13 @@ void attendedCallTransferSuccessful() {
 	transferTargetCallFromTransferor->accept();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::PausedByRemote);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(transferorCallToTransferTarget->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(transferTargetCallFromTransferor->getState() != linphone::Call::State::StreamsRunning);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::PausedByRemote);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(transferorCallToTransferTarget->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(transferTargetCallFromTransferor->getState() != linphone::Call::State::StreamsRunning);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Transfer call between "Transferee" and "Transferor" to call between "Transferor" and "TransferTarget".
@@ -1363,20 +1296,17 @@ void attendedCallTransferSuccessful() {
 	// Verify "TransferTarget" received a call from "Transferee" and accept it.
 	optional<ClientCall> transferTargetCallFromTransferee{};
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&, &targetCore = *transferTarget.getCore(), transfereeUser = transferee.getMe()->getUsername()]() {
-		        for (auto&& call : targetCore.getCalls()) {
-			        if (call->getRemoteAddress()->getUsername() == transfereeUser) {
-				        transferTargetCallFromTransferee = ClientCall::tryFrom(std::move(call));
-				        transferTargetCallFromTransferee->accept();
-				        return ASSERTION_PASSED();
-			        }
-		        }
+	    .wait([&, &targetCore = *transferTarget.getCore(), transfereeUser = transferee.getMe()->getUsername()]() {
+		    for (auto&& call : targetCore.getCalls()) {
+			    if (call->getRemoteAddress()->getUsername() == transfereeUser) {
+				    transferTargetCallFromTransferee = ClientCall::tryFrom(std::move(call));
+				    transferTargetCallFromTransferee->accept();
+				    return ASSERTION_PASSED();
+			    }
+		    }
 
-		        return ASSERTION_FAILED("Transfer target has not received any call from transferee");
-	        },
-	        2s)
+		    return ASSERTION_FAILED("Transfer target has not received any call from transferee");
+	    })
 	    .hard_assert_passed();
 
 	const auto transfereeCallToTransferTarget = transferee.getCurrentCall();
@@ -1388,20 +1318,17 @@ void attendedCallTransferSuccessful() {
 	transferListener->assertNotifyReceived(asserter, linphone::Call::State::Connected).assert_passed();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Released);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::Released);
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Released);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::Released);
 
-		        FAIL_IF(transferorCallToTransferTarget->getState() != linphone::Call::State::Released);
-		        FAIL_IF(transferTargetCallFromTransferor->getState() != linphone::Call::State::Released);
+		    FAIL_IF(transferorCallToTransferTarget->getState() != linphone::Call::State::Released);
+		    FAIL_IF(transferTargetCallFromTransferor->getState() != linphone::Call::State::Released);
 
-		        FAIL_IF(transfereeCallToTransferTarget->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(transferTargetCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+		    FAIL_IF(transfereeCallToTransferTarget->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(transferTargetCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 
@@ -1445,14 +1372,11 @@ void attendedCallTransferDeclined() {
 	transferorCallFromTransferee->accept();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Create call from "Transferor" to "TransferTarget".
@@ -1466,16 +1390,13 @@ void attendedCallTransferDeclined() {
 	transferTargetCallFromTransferor->accept();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::PausedByRemote);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(transferorCallToTransferTarget->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(transferTargetCallFromTransferor->getState() != linphone::Call::State::StreamsRunning);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::PausedByRemote);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(transferorCallToTransferTarget->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(transferTargetCallFromTransferor->getState() != linphone::Call::State::StreamsRunning);
+		    return ASSERTION_PASSED();
+	    })
 	    .hard_assert_passed();
 
 	// Transfer call between "Transferee" and "Transferor" to call between "Transferor" and "TransferTarget".
@@ -1486,20 +1407,17 @@ void attendedCallTransferDeclined() {
 	// Verify "TransferTarget" received a call from "Transferee" and decline it.
 	auto transferTargetCallFromTransferee = optional<ClientCall>();
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&, &targetCore = *transferTarget.getCore(), transfereeUser = transferee.getMe()->getUsername()]() {
-		        for (auto&& call : targetCore.getCalls()) {
-			        if (call->getRemoteAddress()->getUsername() == transfereeUser) {
-				        transferTargetCallFromTransferee = ClientCall::tryFrom(std::move(call));
-				        transferTargetCallFromTransferee->decline(linphone::Reason::Declined);
-				        return ASSERTION_PASSED();
-			        }
-		        }
+	    .wait([&, &targetCore = *transferTarget.getCore(), transfereeUser = transferee.getMe()->getUsername()]() {
+		    for (auto&& call : targetCore.getCalls()) {
+			    if (call->getRemoteAddress()->getUsername() == transfereeUser) {
+				    transferTargetCallFromTransferee = ClientCall::tryFrom(std::move(call));
+				    transferTargetCallFromTransferee->decline(linphone::Reason::Declined);
+				    return ASSERTION_PASSED();
+			    }
+		    }
 
-		        return ASSERTION_FAILED("Transfer target has not received any call from transferee");
-	        },
-	        2s)
+		    return ASSERTION_FAILED("Transfer target has not received any call from transferee");
+	    })
 	    .hard_assert_passed();
 
 	const auto transfereeCallToTransferTarget = transferee.getCurrentCall();
@@ -1508,65 +1426,53 @@ void attendedCallTransferDeclined() {
 	                    transferTarget.getMe()->getUsername());
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        // Verify "Transferor" received NOTIFY 500 Internal Server Error.
-		        FAIL_IF(transferListener->mLastState != linphone::Call::State::Error);
+	    .wait([&]() {
+		    // Verify "Transferor" received NOTIFY 500 Internal Server Error.
+		    FAIL_IF(transferListener->mLastState != linphone::Call::State::Error);
 
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(transferorCallToTransferTarget->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(transferTargetCallFromTransferor->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(transfereeCallToTransferTarget->getState() != linphone::Call::State::Released);
-		        FAIL_IF(transferTargetCallFromTransferee->getState() != linphone::Call::State::Released);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(transferorCallToTransferTarget->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(transferTargetCallFromTransferor->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(transfereeCallToTransferTarget->getState() != linphone::Call::State::Released);
+		    FAIL_IF(transferTargetCallFromTransferee->getState() != linphone::Call::State::Released);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// "TransferTarget" terminates its call with "Transferor".
 	transferTargetCallFromTransferor->terminate();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(transferorCallToTransferTarget->getState() != linphone::Call::State::Released);
-		        FAIL_IF(transferTargetCallFromTransferor->getState() != linphone::Call::State::Released);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(transferorCallToTransferTarget->getState() != linphone::Call::State::Released);
+		    FAIL_IF(transferTargetCallFromTransferor->getState() != linphone::Call::State::Released);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// "Transferor" resumes its call with "Transferee".
 	transferorCallFromTransferee->resume();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Paused);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::PausedByRemote);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::Paused);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::PausedByRemote);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// "Transferee" resumes its call with "Transferor".
 	transfereeCallToTransferor->resume();
 
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&]() {
-		        FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::StreamsRunning);
-		        FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&]() {
+		    FAIL_IF(transfereeCallToTransferor->getState() != linphone::Call::State::StreamsRunning);
+		    FAIL_IF(transferorCallFromTransferee->getState() != linphone::Call::State::StreamsRunning);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 
@@ -1669,9 +1575,7 @@ void transportAndOneConnectionPerAccount() {
 	CoreAssert asserter{suRoot, externalProxy};
 	const auto& db = dynamic_cast<const RegistrarDbInternal&>(externalProxy.getRegistrarDb()->getRegistrarBackend());
 	const auto& registeredUsers = db.getAllRecords();
-	asserter.iterateUpTo(
-	            3, [&registeredUsers] { return LOOP_ASSERTION(registeredUsers.size() == 2); }, 40ms)
-	    .assert_passed();
+	asserter.wait([&registeredUsers] { return LOOP_ASSERTION(registeredUsers.size() == 2); }).assert_passed();
 
 	BC_HARD_ASSERT_CPP_EQUAL(registeredUsers.size(), 2);
 	for (const auto& record : registeredUsers) {
@@ -1727,29 +1631,22 @@ void transportAndOneConnectionPerAccount() {
 
 	const auto transaction = client.createOutgoingTransaction(msg.msgAsString(), b2buaServerUri);
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&transaction]() { return LOOP_ASSERTION(transaction->isCompleted() && transaction->getStatus() == 200); },
-	        100ms)
+	    .wait(
+	        [&transaction]() { return LOOP_ASSERTION(transaction->isCompleted() && transaction->getStatus() == 200); })
 	    .assert_passed();
 
 	// Check that the B2BUA send unREGISTER message with the right ports when stopping
 	const auto& asyncCleanup = b2buaServer->stop();
 
-	constexpr static auto timeout = 500ms;
 	// As of 2024-03-27 and SDK 5.3.33, the SDK goes on a busy loop to wait for accounts to unregister, instead of
 	// waiting for iterate to be called again. That blocks the iteration of the proxy, so we spawn a separate cleanup
 	// thread to be able to keep iterating the proxy on the main thread (sofia aborts if we attempt to step the main
 	// loop on a non-main thread). See SDK-136.
 	const auto& cleanupThread = std::async(std::launch::async, [&asyncCleanup = *asyncCleanup]() {
-		BcAssert()
-		    .iterateUpTo(
-		        1, [&asyncCleanup]() { return LOOP_ASSERTION(asyncCleanup.finished()); }, timeout)
-		    .assert_passed();
+		BcAssert().wait([&asyncCleanup]() { return LOOP_ASSERTION(asyncCleanup.finished()); }).assert_passed();
 	});
 	CoreAssert(externalProxy)
-	    .iterateUpTo(
-	        10, [&registeredUsers] { return LOOP_ASSERTION(registeredUsers.empty()); }, timeout)
+	    .wait([&registeredUsers] { return LOOP_ASSERTION(registeredUsers.empty()); })
 	    .assert_passed();
 	externalProxy.getRoot()->step(1ms);
 
@@ -1804,42 +1701,30 @@ void transportInitialization(const string& incomingTransport) {
 
 	const auto transaction = client.createOutgoingTransaction(msg.msgAsString(), b2buaServerUri);
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&transaction]() { return LOOP_ASSERTION(transaction->isCompleted() && transaction->getStatus() == 200); },
-	        100ms)
+	    .wait(
+	        [&transaction]() { return LOOP_ASSERTION(transaction->isCompleted() && transaction->getStatus() == 200); })
 	    .assert_passed();
 
 	const auto transactionWrongAddress =
 	    client.createOutgoingTransaction(msg.msgAsString(), b2buaServerUriWrongAddress);
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&transactionWrongAddress]() {
-		        return LOOP_ASSERTION(transactionWrongAddress->isCompleted() &&
-		                              transactionWrongAddress->getStatus() == 503);
-	        },
-	        100ms)
+	    .wait([&transactionWrongAddress]() {
+		    return LOOP_ASSERTION(transactionWrongAddress->isCompleted() &&
+		                          transactionWrongAddress->getStatus() == 503);
+	    })
 	    .assert_passed();
 	const auto transactionWrongProtocol =
 	    client.createOutgoingTransaction(msg.msgAsString(), b2buaServerUriWrongProtocol);
 	asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&transactionWrongProtocol]() {
-		        return LOOP_ASSERTION(transactionWrongProtocol->isCompleted() &&
-		                              transactionWrongProtocol->getStatus() == 503);
-	        },
-	        100ms)
+	    .wait([&transactionWrongProtocol]() {
+		    return LOOP_ASSERTION(transactionWrongProtocol->isCompleted() &&
+		                          transactionWrongProtocol->getStatus() == 503);
+	    })
 	    .assert_passed();
 
 	const auto& asyncCleanup = b2buaServer->stop();
-	constexpr static auto timeout = 500ms;
 	const auto& cleanupThread = std::async(std::launch::async, [&asyncCleanup = *asyncCleanup]() {
-		BcAssert()
-		    .iterateUpTo(
-		        1, [&asyncCleanup]() { return LOOP_ASSERTION(asyncCleanup.finished()); }, timeout)
-		    .assert_passed();
+		BcAssert().wait([&asyncCleanup]() { return LOOP_ASSERTION(asyncCleanup.finished()); }).assert_passed();
 	});
 
 	// Join b2bua iterate thread. Leave ample time to let the asserter time-out first.

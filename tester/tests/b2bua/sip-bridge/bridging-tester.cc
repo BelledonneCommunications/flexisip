@@ -105,14 +105,11 @@ void invalidUriTriggersDecline() {
 
 	caller.invite("b2bua-account@example.org");
 	BC_ASSERT(asserter
-	              .iterateUpTo(
-	                  2,
-	                  [&caller] {
-		                  FAIL_IF(caller.getCurrentCall() != std::nullopt);
-		                  // invite declined
-		                  return ASSERTION_PASSED();
-	                  },
-	                  400ms)
+	              .wait([&caller] {
+		              FAIL_IF(caller.getCurrentCall() != std::nullopt);
+		              // invite declined
+		              return ASSERTION_PASSED();
+	              })
 	              .assert_passed());
 
 	std::ignore = b2buaServer->stop();
@@ -534,14 +531,12 @@ void externalAccountUsingCustomRegistrarAndOutboundProxy() {
 	// Assert that the outbound proxy received the INVITE request.
 	std::ignore = internalUser.invite(externalUser);
 	asserter
-	    .iterateUpTo(
-	        128,
-	        [&] {
-		        FAIL_IF(fromUri != internalUserUriOnExternal);
-		        FAIL_IF(toUri != externalUserUri);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .waitUntil(defaultLoopMinimumDuration() * 1.5,
+	               [&] {
+		               FAIL_IF(fromUri != internalUserUriOnExternal);
+		               FAIL_IF(toUri != externalUserUri);
+		               return ASSERTION_PASSED();
+	               })
 	    .assert_passed();
 }
 

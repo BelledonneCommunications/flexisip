@@ -128,17 +128,14 @@ void loadAccountsFromSQL() {
 	const auto& accountsByUri = accountPool.getDefaultView().view;
 	// Leave it time to connect to Redis, then load accounts
 	asserter
-	    .iterateUpTo(
-	        10,
-	        [&accountPool] {
-		        FAIL_IF(accountPool.size() != 3);
-		        for (const auto& [_, account] : accountPool) {
-			        FAIL_IF(!account->isAvailable());
-		        }
-		        // b2bua accounts registered
-		        return ASSERTION_PASSED();
-	        },
-	        200ms)
+	    .wait([&accountPool] {
+		    FAIL_IF(accountPool.size() != 3);
+		    for (const auto& [_, account] : accountPool) {
+			    FAIL_IF(!account->isAvailable());
+		    }
+		    // b2bua accounts registered
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 	BC_HARD_ASSERT_CPP_EQUAL(accountPool.size(), 3);
 	{
@@ -318,19 +315,16 @@ void authenticatedAccounts() {
 	b2buaServer->init();
 
 	CoreAssert(proxy, b2buaLoop)
-	    .iterateUpTo(
-	        5,
-	        [&sipProviders =
-	             dynamic_cast<const b2bua::bridge::SipBridge&>(b2buaServer->getApplication()).getProviders()] {
-		        for (const auto& provider : sipProviders) {
-			        for (const auto& [_, account] : provider.getAccountPool()) {
-				        FAIL_IF(!account->isAvailable());
-			        }
-		        }
-		        // b2bua accounts registered
-		        return ASSERTION_PASSED();
-	        },
-	        70ms)
+	    .wait([&sipProviders =
+	               dynamic_cast<const b2bua::bridge::SipBridge&>(b2buaServer->getApplication()).getProviders()] {
+		    for (const auto& provider : sipProviders) {
+			    for (const auto& [_, account] : provider.getAccountPool()) {
+				    FAIL_IF(!account->isAvailable());
+			    }
+		    }
+		    // b2bua accounts registered
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	// Graceful async shutdown (unREGISTER accounts)
@@ -338,21 +332,14 @@ void authenticatedAccounts() {
 	const auto& registeredUsers =
 	    dynamic_cast<const RegistrarDbInternal&>(proxy.getRegistrarDb()->getRegistrarBackend()).getAllRecords();
 	BC_ASSERT_CPP_EQUAL(registeredUsers.size(), 4);
-	constexpr static auto timeout = 500ms;
 	// As of 2024-03-27 and SDK 5.3.33, the SDK goes on a busy loop to wait for accounts to unregister, instead of
 	// waiting for iterate to be called again. That blocks the iteration of the proxy, so we spawn a separate cleanup
 	// thread to be able to keep iterating the proxy on the main thread (sofia aborts if we attempt to step the main
 	// loop on a non-main thread). See SDK-136.
 	const auto& cleanupThread = std::async(std::launch::async, [&asyncCleanup = *asyncCleanup]() {
-		BcAssert()
-		    .iterateUpTo(
-		        1, [&asyncCleanup]() { return LOOP_ASSERTION(asyncCleanup.finished()); }, timeout)
-		    .assert_passed();
+		BcAssert().wait([&asyncCleanup]() { return LOOP_ASSERTION(asyncCleanup.finished()); }).assert_passed();
 	});
-	CoreAssert(proxy)
-	    .iterateUpTo(
-	        10, [&registeredUsers] { return LOOP_ASSERTION(registeredUsers.size() == 0); }, timeout)
-	    .assert_passed();
+	CoreAssert(proxy).wait([&registeredUsers] { return LOOP_ASSERTION(registeredUsers.empty()); }).assert_passed();
 	proxy.getRoot()->step(1ms);
 	// Join proxy iterate thread. Leave ample time to let the asserter time-out first.
 	cleanupThread.wait_for(10s);
@@ -406,10 +393,7 @@ void oneConnectionPerAccount() {
 	const auto& registeredUsers =
 	    dynamic_cast<const RegistrarDbInternal&>(proxy.getRegistrarDb()->getRegistrarBackend()).getAllRecords();
 
-	CoreAssert(proxy)
-	    .iterateUpTo(
-	        3, [&registeredUsers] { return LOOP_ASSERTION(registeredUsers.size() == 2); }, 40ms)
-	    .assert_passed();
+	CoreAssert(proxy).wait([&registeredUsers] { return LOOP_ASSERTION(registeredUsers.size() == 2); }).assert_passed();
 
 	BC_HARD_ASSERT_CPP_EQUAL(registeredUsers.size(), 2);
 	auto portsUsed = std::unordered_set<std::string_view>();

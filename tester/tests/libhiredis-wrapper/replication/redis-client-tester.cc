@@ -71,18 +71,16 @@ void autoReconnectToMaster() {
 		BC_HARD_ASSERT_CPP_EQUAL(response->type, REDIS_REPLY_STATUS);
 		BC_HARD_ASSERT_CPP_EQUAL(response->str, "OK"sv);
 		asserter
-		    .waitUntil(2s,
-		               [&controlSession] {
-			               const auto& response = controlSession.command("INFO replication");
-			               FAIL_IF(response->type != REDIS_REPLY_STRING);
-			               const auto& info = string_view(response->str);
-			               constexpr auto fieldName = "master_link_status:"sv;
-			               const auto index = info.find(fieldName);
-			               FAIL_IF(index == info.npos);
-			               constexpr auto expectedStatus = "up"sv;
-			               return LOOP_ASSERTION(info.substr(index + fieldName.size(), expectedStatus.size()) ==
-			                                     expectedStatus);
-		               })
+		    .wait([&controlSession] {
+			    const auto& response = controlSession.command("INFO replication");
+			    FAIL_IF(response->type != REDIS_REPLY_STRING);
+			    const auto& info = string_view(response->str);
+			    constexpr auto fieldName = "master_link_status:"sv;
+			    const auto index = info.find(fieldName);
+			    FAIL_IF(index == info.npos);
+			    constexpr auto expectedStatus = "up"sv;
+			    return LOOP_ASSERTION(info.substr(index + fieldName.size(), expectedStatus.size()) == expectedStatus);
+		    })
 		    .hard_assert_passed();
 	}
 
@@ -99,14 +97,11 @@ void autoReconnectToMaster() {
 		});
 	}
 	std::ignore =
-	    asserter.iterateUpTo(
-	                1, [&writeCommandReturned]() { return LOOP_ASSERTION(writeCommandReturned); }, 100ms)
-	        .assert_passed();
+	    asserter.wait([&writeCommandReturned]() { return LOOP_ASSERTION(writeCommandReturned); }).assert_passed();
 
 	// Let the client auto-reconnect to the master
 	BC_ASSERT(!listener.connected);
-	std::ignore =
-	    asserter.iterateUpTo(6, [&listener]() { return LOOP_ASSERTION(listener.connected); }, 200ms).assert_passed();
+	std::ignore = asserter.wait([&listener]() { return LOOP_ASSERTION(listener.connected); }).assert_passed();
 
 	// Try sending the write command again. This time it succeeds.
 	writeCommandReturned = false;
@@ -121,9 +116,7 @@ void autoReconnectToMaster() {
 		});
 	}
 	std::ignore =
-	    asserter.iterateUpTo(
-	                1, [&writeCommandReturned]() { return LOOP_ASSERTION(writeCommandReturned); }, 100ms)
-	        .assert_passed();
+	    asserter.wait([&writeCommandReturned]() { return LOOP_ASSERTION(writeCommandReturned); }).assert_passed();
 }
 
 TestSuite _("redis::async::RedisClient",

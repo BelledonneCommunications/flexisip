@@ -94,8 +94,7 @@ void tlsConnection() {
 	BC_ASSERT(!listener.connected);
 
 	client.connect();
-	std::ignore =
-	    asserter.iterateUpTo(6, [&listener]() { return LOOP_ASSERTION(listener.connected); }, 200ms).assert_passed();
+	std::ignore = asserter.wait([&listener]() { return LOOP_ASSERTION(listener.connected); }).assert_passed();
 	writeCommandReturned = false;
 	{
 		const auto* ready = client.tryGetCmdSession();
@@ -108,9 +107,7 @@ void tlsConnection() {
 		});
 	}
 	std::ignore =
-	    asserter.iterateUpTo(
-	                1, [&writeCommandReturned]() { return LOOP_ASSERTION(writeCommandReturned); }, 100ms)
-	        .assert_passed();
+	    asserter.wait([&writeCommandReturned]() { return LOOP_ASSERTION(writeCommandReturned); }).assert_passed();
 }
 
 TestSuite _("redis::async::RedisClientTls",

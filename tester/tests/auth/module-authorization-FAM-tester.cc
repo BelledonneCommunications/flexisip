@@ -75,16 +75,14 @@ void runDynamicDomainLoadingTest(Server& proxy, http_mock::HttpMock& server) {
 
 	CoreAssert<sleepInterval> asserter{root};
 	asserter
-	    .iterateUpTo(
-	        64,
-	        [&] {
-		        if (transaction->getStatus() == 403) {
-			        transaction = sendRequest(UAClient, proxy.getFirstPort(), ++CSeq);
-		        }
-		        FAIL_IF(transaction->getStatus() != 200);
-		        return ASSERTION_PASSED();
-	        },
-	        1s)
+	    .waitUntil(defaultLoopMinimumDuration() * 1.25,
+	               [&] {
+		               if (transaction->getStatus() == 403) {
+			               transaction = sendRequest(UAClient, proxy.getFirstPort(), ++CSeq);
+		               }
+		               FAIL_IF(transaction->getStatus() != 200);
+		               return ASSERTION_PASSED();
+	               })
 	    .assert_passed();
 
 	server.forceCloseServer();

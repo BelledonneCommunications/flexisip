@@ -203,11 +203,10 @@ CoreClient ClientBuilder::build(const std::string& baseAddress, const std::strin
 	if (bool(mRegister)) {
 		BC_HARD_ASSERT_CPP_NOT_EQUAL(mAgent, nullptr);
 		CoreAssert(core, mAgent)
-		    .iterateUpTo(0x10,
-		                 [&account] {
-			                 FAIL_IF(account->getState() != linphone::RegistrationState::Ok);
-			                 return ASSERTION_PASSED();
-		                 })
+		    .wait([&account] {
+			    FAIL_IF(account->getState() != linphone::RegistrationState::Ok);
+			    return ASSERTION_PASSED();
+		    })
 		    .assert_passed();
 	}
 

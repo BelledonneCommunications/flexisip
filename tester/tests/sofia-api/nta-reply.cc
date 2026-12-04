@@ -181,15 +181,12 @@ void outgoingTransportSelection() {
 		const auto transaction = caller.createOutgoingTransaction(std::move(request), routeUri);
 
 		asserter
-		    .iterateUpTo(
-		        0x20,
-		        [&] {
-			        FAIL_IF(!transaction->isCompleted());
-			        FAIL_IF(expectedHostInVia != h.host);
-			        FAIL_IF(expectedRecordRoute != h.recordRoute);
-			        return ASSERTION_PASSED();
-		        },
-		        100ms)
+		    .wait([&] {
+			    FAIL_IF(!transaction->isCompleted());
+			    FAIL_IF(expectedHostInVia != h.host);
+			    FAIL_IF(expectedRecordRoute != h.recordRoute);
+			    return ASSERTION_PASSED();
+		    })
 		    .assert_passed();
 		BC_ASSERT_CPP_EQUAL(h.host, expectedHostInVia);
 		BC_ASSERT_CPP_EQUAL(h.recordRoute, expectedRecordRoute);

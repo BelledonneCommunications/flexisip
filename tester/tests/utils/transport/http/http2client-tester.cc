@@ -169,7 +169,7 @@ void reconnectAfterConnectionResetByPeer() {
 	{
 		auto result = async(launch::async, func);
 		client->send(make_shared<Http2Client::HttpRequest>(HttpHeaders{}, "stub-request"), onResponse, onError);
-		asserter.iterateUpTo(0x20, [&client] { return LOOP_ASSERTION(client->isConnected()); }, 2s).assert_passed();
+		asserter.wait([&client] { return LOOP_ASSERTION(client->isConnected()); }).assert_passed();
 		if (result.wait_for(2s) != std::future_status::ready) {
 			client.reset(); // force disconnection to stop server thread
 		}
@@ -185,12 +185,12 @@ void reconnectAfterConnectionResetByPeer() {
 		auto result = async(launch::async, func);
 		client->send(make_shared<Http2Client::HttpRequest>(HttpHeaders{}, "stub-request"), onResponse, onError);
 
-		asserter.iterateUpTo(0x20, [&client] { return LOOP_ASSERTION(!client->isConnected()); }, 2s).assert_passed();
+		asserter.wait([&client] { return LOOP_ASSERTION(!client->isConnected()); }).assert_passed();
 
 		BC_HARD_ASSERT(result.wait_for(500ms) == std::future_status::timeout);
 
 		client->send(make_shared<Http2Client::HttpRequest>(HttpHeaders{}, "stub-request"), onResponse, onError);
-		asserter.iterateUpTo(0x20, [&client] { return LOOP_ASSERTION(client->isConnected()); }, 2s).assert_passed();
+		asserter.wait([&client] { return LOOP_ASSERTION(client->isConnected()); }).assert_passed();
 		if (result.wait_for(2s) != std::future_status::ready) {
 			client.reset(); // force disconnection to stop server thread
 		}

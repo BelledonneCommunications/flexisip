@@ -696,7 +696,7 @@ void authenticatedConnectionWithRedis() {
 	BcAssert asserter{};
 	asserter.addCustomIterate([&root = *proxyServer.getRoot()]() { root.step(100ms); });
 
-	const auto result = asserter.iterateUpTo(7, [&connection = *connectionListener]() {
+	const auto result = asserter.wait([&connection = *connectionListener]() {
 		FAIL_IF(connection.successful == false);
 		return ASSERTION_PASSED();
 	});
@@ -752,11 +752,10 @@ void failedAuthenticatedConnectionWithRedis() {
 	asserter.addCustomIterate([&root = *proxyServer.getRoot()]() { root.step(100ms); });
 
 	asserter
-	    .iterateUpTo(7,
-	                 [&connection = *connectionListener]() {
-		                 FAIL_IF(connection.called == false);
-		                 return ASSERTION_PASSED();
-	                 })
+	    .wait([&connection = *connectionListener]() {
+		    FAIL_IF(connection.called == false);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	BC_ASSERT_FALSE(connectionListener->successful);

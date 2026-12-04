@@ -240,14 +240,13 @@ void callInviteStatuses() {
 		mikeTablet.hasReceivedCallFrom(tony, asserter).hard_assert_passed();
 		tonyCall->terminate();
 		asserter
-		    .iterateUpTo(4,
-		                 [mikePhoneCall = mikePhone.getCurrentCall(), mikeDesktopCall = mikeDesktop.getCurrentCall(),
-		                  mikeTabletCall = mikeTablet.getCurrentCall()] {
-			                 FAIL_IF(mikePhoneCall->getState() != linphone::Call::State::End);
-			                 FAIL_IF(mikeDesktopCall->getState() != linphone::Call::State::End);
-			                 FAIL_IF(mikeTabletCall->getState() != linphone::Call::State::End);
-			                 return ASSERTION_PASSED();
-		                 })
+		    .wait([mikePhoneCall = mikePhone.getCurrentCall(), mikeDesktopCall = mikeDesktop.getCurrentCall(),
+		           mikeTabletCall = mikeTablet.getCurrentCall()] {
+			    FAIL_IF(mikePhoneCall->getState() != linphone::Call::State::End);
+			    FAIL_IF(mikeDesktopCall->getState() != linphone::Call::State::End);
+			    FAIL_IF(mikeTabletCall->getState() != linphone::Call::State::End);
+			    return ASSERTION_PASSED();
+		    })
 		    .assert_passed();
 	}
 
@@ -270,14 +269,13 @@ void callInviteStatuses() {
 		mikeTablet.hasReceivedCallFrom(tony, asserter).assert_passed();
 		mikePhone.getCurrentCall()->decline(linphone::Reason::Declined);
 		asserter
-		    .iterateUpTo(4,
-		                 [&tonyCall, mikeDesktopCall = mikeDesktop.getCurrentCall(),
-		                  mikeTabletCall = mikeTablet.getCurrentCall()] {
-			                 FAIL_IF(tonyCall->getState() != linphone::Call::State::End);
-			                 FAIL_IF(mikeDesktopCall->getState() != linphone::Call::State::End);
-			                 FAIL_IF(mikeTabletCall->getState() != linphone::Call::State::End);
-			                 return ASSERTION_PASSED();
-		                 })
+		    .wait([&tonyCall, mikeDesktopCall = mikeDesktop.getCurrentCall(),
+		           mikeTabletCall = mikeTablet.getCurrentCall()] {
+			    FAIL_IF(tonyCall->getState() != linphone::Call::State::End);
+			    FAIL_IF(mikeDesktopCall->getState() != linphone::Call::State::End);
+			    FAIL_IF(mikeTabletCall->getState() != linphone::Call::State::End);
+			    return ASSERTION_PASSED();
+		    })
 		    .assert_passed();
 	}
 
@@ -315,14 +313,13 @@ void callInviteStatuses() {
 		mikeTablet.hasReceivedCallFrom(tony, asserter).hard_assert_passed();
 		ClientCall::getLinphoneCall(mikePhone.getCurrentCall().value())->accept();
 		asserter
-		    .iterateUpTo(4,
-		                 [&tonyCall, mikeDesktopCall = mikeDesktop.getCurrentCall(),
-		                  mikeTabletCall = mikeTablet.getCurrentCall()] {
-			                 FAIL_IF(tonyCall->getState() != linphone::Call::State::StreamsRunning);
-			                 FAIL_IF(mikeDesktopCall->getState() != linphone::Call::State::End);
-			                 FAIL_IF(mikeTabletCall->getState() != linphone::Call::State::End);
-			                 return ASSERTION_PASSED();
-		                 })
+		    .wait([&tonyCall, mikeDesktopCall = mikeDesktop.getCurrentCall(),
+		           mikeTabletCall = mikeTablet.getCurrentCall()] {
+			    FAIL_IF(tonyCall->getState() != linphone::Call::State::StreamsRunning);
+			    FAIL_IF(mikeDesktopCall->getState() != linphone::Call::State::End);
+			    FAIL_IF(mikeTabletCall->getState() != linphone::Call::State::End);
+			    return ASSERTION_PASSED();
+		    })
 		    .assert_passed();
 	}
 
@@ -372,11 +369,10 @@ void callError() {
 	republic.invite(federation);
 	// "You were right about one thing, Master..."
 	asserter
-	    .iterateUpTo(4,
-	                 [&invitesEnded] {
-		                 FAIL_IF(invitesEnded.empty());
-		                 return ASSERTION_PASSED();
-	                 })
+	    .wait([&invitesEnded] {
+		    FAIL_IF(invitesEnded.empty());
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	BC_HARD_ASSERT_CPP_EQUAL(invitesEnded.size(), 1);
@@ -413,11 +409,10 @@ void doubleForkContextStart() {
 
 	// Cleanup
 	asserter
-	    .iterateUpTo(4,
-	                 [&luxCall] {
-		                 FAIL_IF(luxCall->getState() != linphone::Call::State::End);
-		                 return ASSERTION_PASSED();
-	                 })
+	    .wait([&luxCall] {
+		    FAIL_IF(luxCall->getState() != linphone::Call::State::End);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 }
 

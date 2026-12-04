@@ -18,6 +18,7 @@
 
 #include "domain-registrations.hh"
 
+#include <algorithm>
 #include <chrono>
 #include <string>
 
@@ -76,8 +77,9 @@ void RFC5626ReconnectOnPongTimeout() {
 
 	SLOGD << logSep << " Starting domain registration " << logSep;
 	reg->start();
-	asserter.iterateUpTo(
-	            128, [&drm]() { return LOOP_ASSERTION(drm->getRegistrationCount() == 1); }, 1s)
+	asserter
+	    .waitUntil(defaultLoopMinimumDuration() * 1.5,
+	               [&drm]() { return LOOP_ASSERTION(drm->getRegistrationCount() == 1); })
 	    .hard_assert_passed();
 
 	SLOGD << logSep << " Waiting for several PING sendings " << logSep;
@@ -93,20 +95,17 @@ void RFC5626ReconnectOnPongTimeout() {
 	SLOGD << logSep << " Pausing the remote proxy in order to simulate a network problem " << logSep;
 	const auto timeout2 = duration_cast<milliseconds>((keepAliveInterval + pingPongTimoutDelay) * 1.05);
 	CoreAssert{local}
-	    .iterateUpTo(
-	        128, [&reg]() { return LOOP_ASSERTION(reg->getRegistrationStatus()->read() == 503); }, timeout2)
+	    .waitUntil(std::max<std::chrono::duration<double>>(timeout2, defaultLoopMinimumDuration()),
+	               [&reg]() { return LOOP_ASSERTION(reg->getRegistrationStatus()->read() == 503); })
 	    .hard_assert_passed();
 
 	SLOGD << logSep << " Resume the remote proxy and wait for a new successful registration " << logSep;
-	asserter.iterateUpTo(
-	            128, [&reg]() { return LOOP_ASSERTION(reg->getRegistrationStatus()->read() == 200); }, 1s)
+	asserter.wait([&reg]() { return LOOP_ASSERTION(reg->getRegistrationStatus()->read() == 200); })
 	    .hard_assert_passed();
 
 	SLOGD << logSep << " Stopping domain registration " << logSep;
 	reg->stop();
-	asserter.iterateUpTo(
-	            128, [&drm]() { return LOOP_ASSERTION(drm->getRegistrationCount() == 0); }, 1s)
-	    .assert_passed();
+	asserter.wait([&drm]() { return LOOP_ASSERTION(drm->getRegistrationCount() == 0); }).assert_passed();
 }
 
 namespace {

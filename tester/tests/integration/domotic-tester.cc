@@ -115,18 +115,14 @@ void localAndPublicProxies() {
 		                                nullptr, nullptr, {}, cloudProxy.getAgent());
 		auto cloudClientCall = cloudClient.getCurrentCall();
 
-		ASSERT_PASSED(asserter.iterateUpTo(
-		    50, [&cloudClientCall] { return cloudClientCall->getState() == linphone::Call::State::StreamsRunning; },
-		    1s));
+		ASSERT_PASSED(asserter.wait(
+		    [&cloudClientCall] { return cloudClientCall->getState() == linphone::Call::State::StreamsRunning; }));
 
 		BC_ASSERT_CPP_EQUAL(cloudClientCall->terminate(), 0);
-		ASSERT_PASSED(asserter.iterateUpTo(
-		    5,
-		    [&cloudClientCall, &homeCall] {
-			    FAIL_IF(homeCall->getState() != linphone::Call::State::End);
-			    return LOOP_ASSERTION(cloudClientCall->getState() == linphone::Call::State::End);
-		    },
-		    1s));
+		ASSERT_PASSED(asserter.wait([&cloudClientCall, &homeCall] {
+			FAIL_IF(homeCall->getState() != linphone::Call::State::End);
+			return LOOP_ASSERTION(cloudClientCall->getState() == linphone::Call::State::End);
+		}));
 	}
 
 	{
@@ -135,17 +131,14 @@ void localAndPublicProxies() {
 		                     nullptr, {}, homeProxy.getAgent());
 		auto homeClientCall = homeClient.getCurrentCall();
 
-		ASSERT_PASSED(asserter.iterateUpTo(
-		    50, [&homeClientCall] { return homeClientCall->getState() == linphone::Call::State::StreamsRunning; }, 1s));
+		ASSERT_PASSED(asserter.wait(
+		    [&homeClientCall] { return homeClientCall->getState() == linphone::Call::State::StreamsRunning; }));
 
 		BC_ASSERT_CPP_EQUAL(homeClientCall->terminate(), 0);
-		ASSERT_PASSED(asserter.iterateUpTo(
-		    5,
-		    [&homeClientCall, &cloudClientCall] {
-			    FAIL_IF(cloudClientCall->getState() != linphone::Call::State::End);
-			    return LOOP_ASSERTION(homeClientCall->getState() == linphone::Call::State::End);
-		    },
-		    1s));
+		ASSERT_PASSED(asserter.wait([&homeClientCall, &cloudClientCall] {
+			FAIL_IF(cloudClientCall->getState() != linphone::Call::State::End);
+			return LOOP_ASSERTION(homeClientCall->getState() == linphone::Call::State::End);
+		}));
 	}
 }
 

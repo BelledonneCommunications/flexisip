@@ -28,8 +28,7 @@ public:
 
 	[[nodiscard]] AssertionResult assertNotifyReceived(CoreAssert<>& asserter, linphone::Call::State expectedState) {
 		mLastState = static_cast<linphone::Call::State>(-1);
-		return asserter.iterateUpTo(
-		    0x20, [this, &expectedState]() { return LOOP_ASSERTION(mLastState == expectedState); }, std::chrono::seconds{2});
+		return asserter.wait([this, &expectedState]() { return LOOP_ASSERTION(mLastState == expectedState); });
 	}
 
 	linphone::Call::State mLastState{};

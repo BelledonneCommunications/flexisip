@@ -71,21 +71,19 @@ void cancelReasonIsForwarded() {
 
 	const auto outgoingCall = canceller.invite(calleeAddress.str());
 	asserter
-	    .iterateUpTo(5,
-	                 [&outgoingCall = *outgoingCall] {
-		                 FAIL_IF(outgoingCall.getState() != linphone::Call::State::OutgoingRinging);
-		                 return ASSERTION_PASSED();
-	                 })
+	    .wait([&outgoingCall = *outgoingCall] {
+		    FAIL_IF(outgoingCall.getState() != linphone::Call::State::OutgoingRinging);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 	const auto incomingCall = cancellee.getCurrentCall().value();
 	outgoingCall->terminateWithErrorInfo(cancelInfo);
 	asserter
-	    .iterateUpTo(10,
-	                 [&incomingCall, &outgoingCall] {
-		                 FAIL_IF(incomingCall.getState() != linphone::Call::State::Released);
-		                 FAIL_IF(outgoingCall->getState() != linphone::Call::State::Released);
-		                 return ASSERTION_PASSED();
-	                 })
+	    .wait([&incomingCall, &outgoingCall] {
+		    FAIL_IF(incomingCall.getState() != linphone::Call::State::Released);
+		    FAIL_IF(outgoingCall->getState() != linphone::Call::State::Released);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	BC_ASSERT_ENUM_EQUAL(incomingCall.getState(), linphone::Call::State::Released);

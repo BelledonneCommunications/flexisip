@@ -75,10 +75,7 @@ void acceptRegister() {
 	const auto transaction =
 	    client.createOutgoingTransaction(request, std::string("sips:127.0.0.1:") + proxy.getFirstPort());
 
-	CoreAssert(proxy)
-	    .iterateUpTo(
-	        0x20, [&transaction] { return LOOP_ASSERTION(transaction->isCompleted()); }, 100ms)
-	    .assert_passed();
+	CoreAssert(proxy).wait([&transaction] { return LOOP_ASSERTION(transaction->isCompleted()); }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(transaction->getStatus(), 200);
 }
 

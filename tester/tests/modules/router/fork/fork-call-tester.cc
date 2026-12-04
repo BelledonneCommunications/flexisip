@@ -853,21 +853,18 @@ struct CallForwardingHelper {
 
 		if constexpr (reason != Reason::NotFound) {
 			asserter
-			    .iterateUpTo(
-			        0x20,
-			        [this] {
-				        if constexpr (reason == Reason::NotAnswered) {
-					        FAIL_IF(callee1->getCurrentCall() == nullopt);
-					        FAIL_IF(callee2->getCurrentCall() == nullopt);
-					        FAIL_IF(callee3->getCurrentCall() == nullopt);
-				        } else {
-					        FAIL_IF(callee1->getCurrentCall() != nullopt);
-					        FAIL_IF(callee2->getCurrentCall() != nullopt);
-					        FAIL_IF(callee3->getCurrentCall() != nullopt);
-				        }
-				        return ASSERTION_PASSED();
-			        },
-			        2s)
+			    .wait([this] {
+				    if constexpr (reason == Reason::NotAnswered) {
+					    FAIL_IF(callee1->getCurrentCall() == nullopt);
+					    FAIL_IF(callee2->getCurrentCall() == nullopt);
+					    FAIL_IF(callee3->getCurrentCall() == nullopt);
+				    } else {
+					    FAIL_IF(callee1->getCurrentCall() != nullopt);
+					    FAIL_IF(callee2->getCurrentCall() != nullopt);
+					    FAIL_IF(callee3->getCurrentCall() != nullopt);
+				    }
+				    return ASSERTION_PASSED();
+			    })
 			    .assert_passed();
 		}
 
@@ -927,13 +924,10 @@ void callForwardingAccepted() {
 	BC_ASSERT_CPP_EQUAL(stats->mCountDivertibleCallForks->start->read(), 1);
 
 	helper.asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&stats] {
-		        FAIL_IF(stats->mCountDivertibleCallForks->finish->read() != 1);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&stats] {
+		    FAIL_IF(stats->mCountDivertibleCallForks->finish->read() != 1);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 	BC_ASSERT_CPP_EQUAL(stats->mCountDivertibleCallForks->finish->read(), 1);
 
@@ -960,15 +954,12 @@ void callForwardingRejected() {
 	BC_HARD_ASSERT(stats != nullptr);
 
 	helper.asserter
-	    .iterateUpTo(
-	        0x20,
-	        [&helper, &listener, &stats] {
-		        FAIL_IF(listener->mReason != Reason::Forbidden);
-		        FAIL_IF(helper.caller->getCurrentCall() != nullopt);
-		        FAIL_IF(stats->mCountDivertibleCallForks->finish->read() != 1);
-		        return ASSERTION_PASSED();
-	        },
-	        2s)
+	    .wait([&helper, &listener, &stats] {
+		    FAIL_IF(listener->mReason != Reason::Forbidden);
+		    FAIL_IF(helper.caller->getCurrentCall() != nullopt);
+		    FAIL_IF(stats->mCountDivertibleCallForks->finish->read() != 1);
+		    return ASSERTION_PASSED();
+	    })
 	    .assert_passed();
 
 	BC_ASSERT_CPP_EQUAL(stats->mCountDivertibleCallForks->start->read(), 1);
