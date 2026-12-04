@@ -63,7 +63,7 @@ struct ProxyServer {
 		        const auto* uri = contact->m_url;
 		        BC_HARD_ASSERT(uri != nullptr);
 		        if ((sip->sip_expires && sip->sip_expires->ex_delta == 0) ||
-		            (contact->m_expires && contact->m_expires == "0"sv)) {
+				    (contact->m_expires && contact->m_expires == "0"sv)) {
 			        unregisters.emplace_back(uri);
 		        } else {
 			        registers.emplace_back(uri);
@@ -617,9 +617,9 @@ public:
 	                                     const vector<std::pair<std::string, std::string>>& parameters = {})
 	    : proxy(parameters), core(proxy.makeB2buaCoreFromConfig()), dbAccounts(accounts),
 	      pool(proxy.proxy.getRoot(),
-	           core,
-	           "TestAccountPool",
-	           config::v2::AccountPool{
+		       core,
+		       "TestAccountPool",
+		       config::v2::AccountPool{
 	               .registrationRequired = true,
 	               .maxCallsPerLine = 100,
 	               .loader = {},
@@ -801,17 +801,9 @@ void accountsUpdatePartiallyAbortedOnRapidReload() {
 
 	// Pool detects the broken connection
 	const auto& pool = accountPool.pool;
-	asserter
-	    .iterateUpTo(
-	        3, [&]() { return LOOP_ASSERTION(!pool.allAccountsLoaded()); },
-	        sRedisServer->params.mSubSessionKeepAliveTimeout)
-	    .hard_assert_passed();
+	asserter.wait([&]() { return LOOP_ASSERTION(!pool.allAccountsLoaded()); }).hard_assert_passed();
 	const auto& defaultView = pool.getDefaultView().view;
-	asserter
-	    .iterateUpTo(
-	        accountCount / 2,
-	        [&]() { return LOOP_ASSERTION(defaultView.find("sip:flag@example.org") != defaultView.end()); },
-	        chrono::milliseconds(accountCount * registerIntervalMs / 2) + 1s)
+	asserter.wait([&]() { return LOOP_ASSERTION(defaultView.find("sip:flag@example.org") != defaultView.end()); })
 	    .assert_passed();
 	// Trigger another reload before accounts are finished loading
 	redisServer.restart();
@@ -820,7 +812,7 @@ void accountsUpdatePartiallyAbortedOnRapidReload() {
 	std::ignore = redisServer.port();
 	// Resume iterating
 	ASSERT_PASSED(accountPool.allAccountsAvailable(asserter));
-	asserter.iterateUpTo(10, [&]() { return LOOP_ASSERTION(unregisters.size() == 2); }, 1s).assert_passed();
+	asserter.wait([&]() { return LOOP_ASSERTION(unregisters.size() == 2); }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(registers.size(), 2);
 	BC_ASSERT_CPP_EQUAL(unregisters.size(), 2);
 	BC_ASSERT_CPP_EQUAL(defaultView.count("sip:latest-value@example.org"), 1);
@@ -971,7 +963,7 @@ void authInfoDeletionOnAccountRemoval() {
 		return any_of(deletedLinphoneAccounts.begin(), deletedLinphoneAccounts.end(),
 		              [&account](const shared_ptr<linphone::Account>& deletedAccount) {
 			              return deletedAccount->getParams()->getIdentityAddress()->getUsername() ==
-			                     account.getUserId();
+						         account.getUserId();
 		              });
 	};
 	// Remove accounts from the database.

@@ -308,7 +308,7 @@ job-check-ccache-remote:
     - export LD_LIBRARY_PATH=/usr/local/lib
     - export LSAN_OPTIONS="suppressions=$LSAN_SUPPRESSIONS_FILE_PATH"
     - TESTER_EXIT_CODE=0
-    - ./work/bin/flexisip_tester --disable-stdout --verbose --parallel --parallel-max 1 --log-file $LOG_FILE_PATTERN || TESTER_EXIT_CODE=$?
+    - ./work/bin/flexisip_tester --disable-stdout --verbose --parallel --parallel-max 1 --default-test-timeout 5 --log-file $LOG_FILE_PATTERN || TESTER_EXIT_CODE=$?
     - echo $TESTER_EXIT_CODE
     - |
       if [ "$TESTER_EXIT_CODE" -ne 0 ]; then

@@ -324,7 +324,7 @@ void address_masquerading_in_sdp_with_call_update() {
 	        [&](auto&& response) {
 		        const auto* sip = response->getSip();
 		        if (!sip or !sip->sip_cseq or sip->sip_cseq->cs_method != sip_method_invite or !sip->sip_status or
-		            sip->sip_status->st_status != 200) {
+				    sip->sip_status->st_status != 200) {
 			        return std::move(response);
 		        }
 		        getHostInMediaConnection(sip, hostAfterResponse);

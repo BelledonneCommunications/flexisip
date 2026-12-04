@@ -24,6 +24,7 @@
 #include <thread>
 #include <vector>
 
+#include <algorithm>
 #include <cstdint>
 
 #include "bctoolbox/tester.h"
@@ -74,6 +75,18 @@ struct AssertionResult {
 constexpr auto kDefaultSleepInterval = std::chrono::nanoseconds(std::chrono::milliseconds(10));
 constexpr auto kNoSleep = std::chrono::nanoseconds(0);
 
+/**
+ * The minimum duration the BcAssert wait loops iterate for when no explicit timeout is given.
+ * Can be overridden at runtime with setDefaultLoopMinimumDuration() (through the flexisip_tester
+ * "--default-test-timeout" argument).
+ */
+std::chrono::seconds defaultLoopMinimumDuration();
+
+/**
+ * Override the default loop minimum duration used by the BcAssert wait loops.
+ */
+void setDefaultLoopMinimumDuration(const std::chrono::seconds duration);
+
 template <const std::chrono::nanoseconds& sleepBetweenIterations = kDefaultSleepInterval>
 class BcAssert {
 public:
@@ -82,6 +95,11 @@ public:
 	void addCustomIterate(const std::function<void()>& iterate) {
 		mIterateFuncs.push_back(iterate);
 	}
+
+	/**
+	 * Use this function with timeout > defaultLoopMinimumDuration().
+	 * Ideally use "defaultLoopMinimumDuration() + Xs" or "defaultLoopMinimumDuration() * X"
+	 */
 	template <typename Func>
 	[[nodiscard]] AssertionResult waitUntil(const std::chrono::duration<double> timeout, Func&& condition) const {
 		const auto timeLimit = std::chrono::steady_clock::now() + timeout;
@@ -92,14 +110,17 @@ public:
 
 	template <typename Func>
 	[[nodiscard]] AssertionResult wait(Func condition) {
-		return waitUntil(std::chrono::seconds(2), condition);
+		return waitUntil(defaultLoopMinimumDuration(), condition);
 	}
 
+	/**
+	 * @deprecated Do not use this function, use wait instead.
+	 */
 	template <typename Func>
-	[[nodiscard]] AssertionResult iterateUpTo(const uint32_t iterations,
-	                                          Func condition,
-	                                          std::chrono::milliseconds minTime = std::chrono::milliseconds{1}) {
-		auto remaining = iterations + 1;
+	[[nodiscard]] AssertionResult iterateUpTo(const int iterations,
+	                                          Func&& condition,
+	                                          std::chrono::milliseconds minTime = defaultLoopMinimumDuration()) {
+		auto remaining = std::max(0, iterations) + 1;
 		auto beforePlusMinTime = std::chrono::system_clock::now() + minTime;
 		return loopAssert(
 		    [&remaining, beforePlusMinTime] {
@@ -107,30 +128,6 @@ public:
 			    return remaining == 0 && beforePlusMinTime < std::chrono::system_clock::now();
 		    },
 		    std::forward<Func>(condition));
-	}
-
-	template <typename AssertFunc, typename StopFunc>
-	[[nodiscard]] AssertionResult loopAssert(StopFunc stopCondition, AssertFunc assertion) const {
-		const auto before = std::chrono::system_clock::now();
-		for (uint32_t iterations = 0;; ++iterations) {
-			iterateAllOnce();
-
-			AssertionResult result = assertion();
-			if (result) return result;
-
-			if (stopCondition()) {
-				result.reason += "\n -> Still failing after " + std::to_string(iterations) + " iterations and " +
-				                 std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(
-				                                    std::chrono::system_clock::now() - before)
-				                                    .count()) +
-				                 "ms";
-				return result;
-			}
-
-			if constexpr (0 < sleepBetweenIterations.count()) {
-				std::this_thread::sleep_for(sleepBetweenIterations);
-			}
-		}
 	}
 
 	/**
@@ -164,6 +161,30 @@ public:
 	}
 
 private:
+	template <typename AssertFunc, typename StopFunc>
+	[[nodiscard]] AssertionResult loopAssert(StopFunc stopCondition, AssertFunc assertion) const {
+		const auto before = std::chrono::system_clock::now();
+		for (uint32_t iterations = 0;; ++iterations) {
+			iterateAllOnce();
+
+			AssertionResult result = assertion();
+			if (result) return result;
+
+			if (stopCondition()) {
+				result.reason += "\n -> Still failing after " + std::to_string(iterations) + " iterations and " +
+				                 std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(
+				                                    std::chrono::system_clock::now() - before)
+				                                    .count()) +
+				                 "ms";
+				return result;
+			}
+
+			if constexpr (0 < sleepBetweenIterations.count()) {
+				std::this_thread::sleep_for(sleepBetweenIterations);
+			}
+		}
+	}
+
 	std::vector<std::function<void()>> mIterateFuncs;
 };
 

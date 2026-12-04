@@ -18,6 +18,7 @@
 
 #include "tester.hh"
 
+#include <chrono>
 #include <csignal>
 #include <cstddef>
 #include <cstdlib>
@@ -37,6 +38,7 @@
 
 #include "flexisip/logmanager.hh"
 #include "tester/flexisip-tester-config.hh"
+#include "utils/asserts.hh"
 
 namespace flexisip::tester {
 
@@ -49,6 +51,13 @@ LoggerParameters params{
 };
 
 std::filesystem::path logFilePath{};
+
+/**
+ * Extra Flexisip-specific command line arguments, displayed by the usage helper.
+ */
+constexpr auto kTesterHelper =
+    "\t\t\t--disable-stdout (disable test logs in the standard output)\n"
+    "\t\t\t--default-test-timeout <seconds> (override the default wait timeout of the test assertions, in seconds)";
 
 } // namespace
 
@@ -170,6 +179,20 @@ int main(int argc, char* argv[]) {
 			continue;
 		}
 
+		if (strcmp(argv[i], "--default-test-timeout") == 0) {
+			if (i + 1 < argc) {
+				try {
+					setDefaultLoopMinimumDuration(std::chrono::seconds{std::stoi(argv[i + 1])});
+					++i;
+					continue;
+				} catch (const std::exception&) {
+					// Fall through to the usage helper.
+				}
+			}
+			bc_tester_helper(argv[0], kTesterHelper);
+			return -2;
+		}
+
 		// Parse bctoolbox command line arguments.
 		const auto ret = bc_tester_parse_args(argc, argv, i);
 		if (ret > 0) {
@@ -181,7 +204,7 @@ int main(int argc, char* argv[]) {
 			i += ret - 1;
 			continue;
 		}
-		if (ret < 0) bc_tester_helper(argv[0], "\t\t\t--disable-stdout (disable test logs in the standard output)");
+		if (ret < 0) bc_tester_helper(argv[0], kTesterHelper);
 		return ret;
 	}
 

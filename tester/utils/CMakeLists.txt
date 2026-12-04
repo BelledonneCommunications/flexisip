@@ -21,7 +21,7 @@
 ###########################################################################
 
 add_library(flexisip_tester_utils
-	asserts.hh
+	asserts.cc asserts.hh
 	audio/wave.cc audio/wave.hh
 	bc-utils.cc bc-utils.hh
 	call-assert.hh

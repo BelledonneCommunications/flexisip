@@ -36,7 +36,7 @@ struct CallAssertionInfo {
 	class MediaStateListBuilder {
 	public:
 		MediaStateListBuilder() = default;
-		explicit MediaStateListBuilder(MediaStateList mediaStateList) : mMediaStateList(std::move(mediaStateList)){};
+		explicit MediaStateListBuilder(MediaStateList mediaStateList) : mMediaStateList(std::move(mediaStateList)) {};
 
 		void add(const MediaStateList& mediaStateList) {
 			mMediaStateList.insert(mMediaStateList.end(), mediaStateList.begin(), mediaStateList.end());
@@ -70,15 +70,20 @@ public:
 	static const CallAssertionInfo::MediaStateList kAllMediaSentReceived;
 	static const CallAssertionInfo::MediaStateList kNoMedia;
 
-	explicit CallAssert(CoreAssert<sleepBetweenIterations>& asserter) : mAsserter(asserter){};
+	explicit CallAssert(CoreAssert<sleepBetweenIterations>& asserter) : mAsserter(asserter) {};
 
+	/**
+	 * Use this function with timeout > defaultLoopMinimumDuration().
+	 * Ideally use "defaultLoopMinimumDuration() + Xs" or "defaultLoopMinimumDuration() * X".
+	 */
 	[[nodiscard]] AssertionResult waitUntil(const CallAssertionInfoList& info,
-	                                        std::chrono::duration<double> timeout = std::chrono::seconds{6}) const {
+	                                        std::chrono::duration<double> timeout = defaultLoopMinimumDuration() *
+	                                                                                2) const {
 		// First, make sure all call states are as expected.
 		auto start = std::chrono::steady_clock::now();
 		mAsserter
 		    .waitUntil(timeout,
-		               [&info] {
+			           [&info] {
 			               for (const auto& [call, state, _mediaState, _videoEnabled] : info) {
 				               if (state != std::nullopt) {
 					               FAIL_IF(!call.assertOnState(*state));

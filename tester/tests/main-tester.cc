@@ -27,6 +27,7 @@
 #include "lib/nlohmann-json/json.hpp"
 
 #include "flexisip/logmanager.hh"
+#include "utils/asserts.hh"
 #include "utils/bc-utils.hh"
 #include "utils/cli-helper.hh"
 #include "utils/test-patterns/test.hh"
@@ -144,7 +145,7 @@ void callAndStopMain() {
 	// Wait for the CLI socket of the child process to show up: on slow machines the server startup
 	// can take longer than one second.
 	const auto cliSocket = "/tmp/flexisip-proxy-"s + to_string(childPid);
-	const auto beforePlus10 = std::chrono::system_clock::now() + 10s;
+	const auto beforePlus10 = std::chrono::system_clock::now() + defaultLoopMinimumDuration() * 5;
 	while (!filesystem::exists(cliSocket) && beforePlus10 >= std::chrono::system_clock::now()) {
 		this_thread::sleep_for(50ms);
 	}
