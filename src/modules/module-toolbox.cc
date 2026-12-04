@@ -154,26 +154,22 @@ bool fromMatch(const sip_from_t* from1, const sip_from_t* from2) {
 }
 
 bool matchesOneOf(const string& item, const list<string>& set) {
-	list<string>::const_iterator it;
-	for (it = set.begin(); it != set.end(); ++it) {
-		const string& value = (*it);
-		const char* tmp = value.c_str();
-		if (tmp[0] == '*') {
-			/*the wildcard matches everything*/
+	// The wildcard matches everything.
+	if (std::find(set.begin(), set.end(), "*") != set.end()) return true;
+
+	for (const auto& value : set) {
+		auto wildcardPosition = value.find('*');
+		// Case: plain domain name (no wildcard use).
+		if (wildcardPosition == string::npos) {
+			if (item == value) return true;
+			continue;
+		}
+		// Case: wildcard is used.
+		if (item.starts_with(value.substr(0, wildcardPosition)) && item.ends_with(value.substr(wildcardPosition + 1))) {
 			return true;
-		} else {
-			size_t wildcardPosition = value.find("*");
-			// if domain has a wildcard in it, try to match
-			if (wildcardPosition != string::npos) {
-				size_t beforeWildcard = item.find(value.substr(0, wildcardPosition));
-				size_t afterWildcard = item.find(value.substr(wildcardPosition + 1));
-				if (beforeWildcard != string::npos && afterWildcard != string::npos) {
-					return true;
-				}
-			}
-			if (strcmp(item.c_str(), tmp) == 0) return true;
 		}
 	}
+
 	return false;
 }
 

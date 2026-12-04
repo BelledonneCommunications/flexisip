@@ -116,6 +116,37 @@ void findAuthorizationForRealmWithoutRealmParam() {
 	su_home_unref(home);
 }
 
+void matchesOneOf() {
+	// exact match, without wildcard
+	const list<string> exact{"sip.example.org"};
+	BC_ASSERT(module_toolbox::matchesOneOf("sip.example.org", exact));
+	BC_ASSERT(!module_toolbox::matchesOneOf("sub.sip.example.org", exact));
+	BC_ASSERT(!module_toolbox::matchesOneOf("sip.example.org.evil.com", exact));
+
+	// the standalone wildcard matches everything
+	const list<string> any{"*"};
+	BC_ASSERT(module_toolbox::matchesOneOf("sip.example.org", any));
+	BC_ASSERT(module_toolbox::matchesOneOf("sub.sip.example.org", any));
+	BC_ASSERT(module_toolbox::matchesOneOf("127.0.0.1", any));
+
+	// a wildcard in first position matches the sub-domains only
+	const list<string> leadingWildcard{"*.sip.domain-registration.example.org"};
+	BC_ASSERT(module_toolbox::matchesOneOf("client.sip.domain-registration.example.org", leadingWildcard));
+	BC_ASSERT(!module_toolbox::matchesOneOf("sip.domain-registration.example.org", leadingWildcard));
+	BC_ASSERT(!module_toolbox::matchesOneOf("client.sip.domain-registration.example.org.evil.com", leadingWildcard));
+	BC_ASSERT(!module_toolbox::matchesOneOf("sip.example.org", leadingWildcard));
+
+	// a wildcard in last position
+	const list<string> trailingWildcard{"sip.*"};
+	BC_ASSERT(module_toolbox::matchesOneOf("sip.example.org", trailingWildcard));
+
+	// a wildcard in the middle of the domain
+	const list<string> middleWildcard{"sip.*.example.org"};
+	BC_ASSERT(module_toolbox::matchesOneOf("sip.sub.example.org", middleWildcard));
+	BC_ASSERT(module_toolbox::matchesOneOf("sip.subsub.sub.example.org", middleWildcard));
+	BC_ASSERT(!module_toolbox::matchesOneOf("sip.sub.example.org.evil.com", middleWildcard));
+}
+
 TestSuite _{
     "module_toolbox",
     {
@@ -123,6 +154,7 @@ TestSuite _{
         CLASSY_TEST(sipsAddRecordRoute),
         CLASSY_TEST(isPrivateAddress),
         CLASSY_TEST(findAuthorizationForRealmWithoutRealmParam),
+        CLASSY_TEST(matchesOneOf),
     },
 };
 

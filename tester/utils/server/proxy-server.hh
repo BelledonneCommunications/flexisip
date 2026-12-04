@@ -52,7 +52,7 @@ public:
 	 * @brief Create a SofiaSip root and an Agent with default config except for
 	 *
 	 * transport set to 127.0.0.1 and port 0
-	 * reg-domain set to *.example.org.
+	 * reg-domain set to *
 	 */
 	explicit Server() : Server(std::map<std::string, std::string>{}) {}
 
@@ -60,7 +60,7 @@ public:
 	 * @brief Same as before but use a map instead of a file to configure the agent.
 	 *
 	 * Default transport is set to 127.0.0.1 and port 0.
-	 * Default reg-domain is set to *.example.org.
+	 * Default reg-domain is set to *
 	 *
 	 * @param customConfig agent configuration as a map (the key is the name of the parameter (e.g.
 	 * 'module::Registrar/reg-domains') and the value is the new value of the parameter)
@@ -73,7 +73,7 @@ public:
 	 * @brief Same as before but use a map instead of a file to configure the agent.
 	 *
 	 * Default transport is set to 127.0.0.1 and port 0.
-	 * Default reg-domain is set to *.example.org.
+	 * Default reg-domain is set to *
 	 *
 	 * @param customConfig agent configuration as a map (the key is the name of the parameter (e.g.
 	 * 'module::Registrar/reg-domains') and the value is the new value of the parameter)
