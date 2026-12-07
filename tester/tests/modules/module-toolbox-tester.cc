@@ -18,6 +18,9 @@
 
 #include "modules/module-toolbox.hh"
 
+#include <sofia-sip/msg.h>
+#include <sofia-sip/su_alloc.h>
+
 #include "flexisip/utils/sip-uri.hh"
 #include "utils/server/proxy-server.hh"
 #include "utils/test-patterns/test.hh"
@@ -97,12 +100,29 @@ void isPrivateAddress() {
 	BC_ASSERT(module_toolbox::isPrivateAddress("255.255.255.255") == false);
 }
 
+// Regression test: an Authorization header without a 'realm' param leaves auth_response_t::ar_realm
+// NULL. findAuthorizationForRealm must skip it instead of calling strcasecmp(NULL, realm) (crash).
+void findAuthorizationForRealmWithoutRealmParam() {
+	auto* home = static_cast<su_home_t*>(su_home_new(sizeof(su_home_t)));
+	BC_HARD_ASSERT(home != nullptr);
+
+	msg_auth_t au{};
+	const char* params[] = {"username=\"toto\"", nullptr}; // no realm= param
+	au.au_scheme = "Digest";
+	au.au_params = params;
+
+	BC_ASSERT(module_toolbox::findAuthorizationForRealm(home, &au, "a.example.org") == nullptr);
+
+	su_home_unref(home);
+}
+
 TestSuite _{
     "module_toolbox",
     {
         CLASSY_TEST(sipAddRecordRoute),
         CLASSY_TEST(sipsAddRecordRoute),
         CLASSY_TEST(isPrivateAddress),
+        CLASSY_TEST(findAuthorizationForRealmWithoutRealmParam),
     },
 };
 

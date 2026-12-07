@@ -41,14 +41,18 @@ msg_auth_t* findAuthorizationForRealm(su_home_t* home, msg_auth_t* au, const cha
 		memset(&r, 0, sizeof(r));
 		r.ar_size = sizeof(r);
 		auth_digest_response_get(home, &r, au->au_params);
-		LOGD_CTX(kPrefix) << "Examining auth digest response " << r.ar_username << " " << r.ar_realm;
-		if (strcasecmp(r.ar_realm, realm) == 0) {
+		LOGD_CTX(kPrefix) << "Examining auth digest response with username ["
+		                  << (r.ar_username ? r.ar_username : "null") << "] and realm ["
+		                  << (r.ar_realm ? r.ar_realm : "null") << "]";
+		// A credential without a realm (or with an empty one) cannot be matched to the challenge realm: skip it
+		// instead of dereferencing the NULL realm of a malformed header (FLEXISIP-1265).
+		if (r.ar_realm != nullptr && r.ar_realm[0] != '\0' && strcasecmp(r.ar_realm, realm) == 0) {
 			LOGD_CTX(kPrefix) << "Expected realm found: " << r.ar_realm;
 			return au;
 		}
 		au = au->au_next;
 	}
-	LOGI_CTX(kPrefix) << "Authorization with expected realm '" << realm << "' not found" << realm;
+	LOGI_CTX(kPrefix) << "Authorization with expected realm '" << realm << "' not found";
 	return nullptr;
 }
 

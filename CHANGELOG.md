@@ -101,6 +101,10 @@ Group changes to describe their impact on the project, as follows:
   to the external domain and vice-versa.
 - **AuthOpenIdConnect:** Expired certificates provided by the authorization server were not rejected.
   They now are.
+- **Authentication:** A crash could occur when a request carried a malformed `Authorization` (or
+  `Proxy-Authorization`) header without a 'realm' parameter. Such credentials are now ignored for realm
+  matching: the request is either authenticated thanks to its remaining valid credentials, or
+  re-challenged with 401/407.
 
 ### [Removed]
 - **Proxy**: Modules parameters `from-domains` and `to-domains` (deprecated in 0.5.0).
