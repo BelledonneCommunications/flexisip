@@ -71,6 +71,14 @@ Group changes to describe their impact on the project, as follows:
 ## [2.6.1] - 2026-07-30
 - **SDK version:** 5.5.7
 
+### [Security]
+- **Presence:** An authenticated XXE injection allowed a user to read arbitrary files from the server
+  filesystem via a crafted XML body.
+  See [GHSA-9vqh-gj4f-3mhc](https://github.com/BelledonneCommunications/flexisip/security/advisories/GHSA-9vqh-gj4f-3mhc).
+- **SDK (bZRTP):** A heap buffer overflow in bZRTP during the reassembly of fragmented ZRTP packets could have led to a
+  crash or potentially remote code execution.
+  See [GHSA-7gjm-4676-rhrj](https://github.com/BelledonneCommunications/linphone-sdk/security/advisories/GHSA-7gjm-4676-rhrj).
+
 ## [2.6.0] - 2026-07-07
 - **SDK version:** 5.5-beta
 
