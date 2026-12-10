@@ -295,7 +295,7 @@ public:
 		while (iterator != nullptr) {
 			const auto* urlStr = url_as_string(home, iterator->r_url);
 
-			if (agent->isUs(iterator->r_url)) {
+			if (isUs(agent, iterator)) {
 				LOGD << "Route header \"" << urlStr << "\" is us: remove and continue";
 				iterator = iterator->r_next;
 				continue;

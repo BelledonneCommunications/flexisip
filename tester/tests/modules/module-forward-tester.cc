@@ -218,12 +218,14 @@ void forwardMidDialogRequestPathIsNextHop() {
 
 /*
  * Context: mid-dialog request intended to a GRUU address.
- * Test the path indicated in the registrar database (for a given contact) is us so the destination should be set to the
- * contact uri.
+ * Test paths indicated in the registrar database (for a given contact) pass the checks "isUs" so the destination should
+ * be set to the contact uri.
  */
 void forwardMidDialogRequestPathIsUsSoUseContactUrl() {
+	const string proxyUniqueId = "0123456789abcdef";
 	Server proxy{{
 	    {"global/transports", "sip:127.0.0.1:0;transport=tcp"},
+	    {"global/unique-id", proxyUniqueId},
 	    {"module::Registrar/reg-domains", "sip.example.org"},
 	    {"module::Forward/enabled", "true"},
 	}};
@@ -239,7 +241,11 @@ void forwardMidDialogRequestPathIsUsSoUseContactUrl() {
 	    .aor = "sip:callee@sip.example.org",
 	    .uri = "sip:callee@unreachable-domain:0",
 	    .uid = "callee-uid",
-	    .path = {"<sip:127.0.0.1:"s + proxy.getFirstPort() + ";transport=tcp>"},
+	    .path =
+	        {
+	            "<sip:127.0.0.1:"s + proxy.getFirstPort() + ";transport=tcp>",
+	            "<sip:127.0.0.1:12345;fs-proxy-id="s + proxyUniqueId + ";lr;transport=tcp>",
+	        },
 	};
 
 	BcAssert asserter{};
