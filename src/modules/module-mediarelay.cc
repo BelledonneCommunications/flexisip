@@ -312,7 +312,7 @@ bool MediaRelay::processNewInvite(const shared_ptr<RelayedCall>& c,
 
 	/*get the next hop of the message to make the best guess about the local network interface to use for media relay*/
 	sip_route_t* route = sip->sip_route;
-	while (route != NULL && mAgent->isUs(route->r_url)) {
+	while (route != NULL && (route->r_url->url_host == NULL || mAgent->isUs(route->r_url))) {
 		route = route->r_next;
 	}
 	if (route) {

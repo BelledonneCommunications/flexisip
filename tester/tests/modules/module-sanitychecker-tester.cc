@@ -111,10 +111,11 @@ void reply400ToInvalidRequest() {
 	    static_pointer_cast<ModuleSanityChecker>(proxyServer.getAgent()->findModuleByRole("SanityChecker"));
 	BC_HARD_ASSERT(sanityCheckerModule != nullptr);
 
-	// Valid URI in request
+	// Valid URI in request and route
 	{
 		stringstream request;
 		request << "REGISTER sip:user@sip.example.org SIP/2.0\r\n"
+		        << "Route: <sip:127.0.0.1;lr>\r\n"
 		        << "Via: SIP/2.0/TCP 127.0.0.4\r\n"
 		        << "From: <sip:user@sip.example.org>;tag=58c85036e4f35fa8\r\n"
 		        << "To: <sip:user@sip.example.org>\r\n"
@@ -126,6 +127,23 @@ void reply400ToInvalidRequest() {
 		auto event =
 		    make_unique<RequestSipEvent>(proxyServer.getAgent(), make_shared<MsgSip>(0, request.str()), nullptr);
 		BC_ASSERT_FALSE(sanityCheckerModule->processRequest(std::move(event))->isTerminated());
+	}
+	// Opaque-scheme URI in route header
+	{
+		stringstream request;
+		request << "REGISTER sip:user@sip.example.org SIP/2.0\r\n"
+		        << "Route: <tel:+33123456789>\r\n"
+		        << "Via: SIP/2.0/TCP 127.0.0.4\r\n"
+		        << "From: <sip:user@sip.example.org>;tag=58c85036e4f35fa8\r\n"
+		        << "To: <sip:user@sip.example.org>\r\n"
+		        << "Call-ID: c82d26f4-6654-123f-3e87@stub-call-id\r\n"
+		        << "CSeq: 20 REGISTER\r\n"
+		        << "Contact: <sip:user@sip.example.org>;+sip.instance=fcm1Reg\r\n"
+		        << "Expires: 3600\r\n"
+		        << "Content-Length: 0\r\n";
+		auto event =
+		    make_unique<RequestSipEvent>(proxyServer.getAgent(), make_shared<MsgSip>(0, request.str()), nullptr);
+		BC_ASSERT_THROWN(sanityCheckerModule->onRequest(std::move(event)), InvalidRequestError);
 	}
 	// No via
 	{

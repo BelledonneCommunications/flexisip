@@ -839,6 +839,49 @@ void bypassedWhenOfferContainsRelayCandidates() {
 	BC_ASSERT(!sdpModifier->hasAttribute("nortpproxy"));
 }
 
+/**
+ * An INVITE request whose 'Route' header field contains an opaque-scheme URI, such as 'tel:', must not crash the
+ * MediaRelay module. The URI of such a 'Route' entry has a null url_host, which MediaRelay used to dereference when
+ * guessing the network interface to use for the media relay.
+ */
+void requestWithOpaqueSchemeRoute() {
+	Server proxy{CONFIG};
+	proxy.start();
+
+	const auto module = dynamic_pointer_cast<MediaRelay>(proxy.getAgent()->findModuleByRole("MediaRelay"));
+	BC_HARD_ASSERT(module != nullptr);
+
+	stringstream body{};
+	body << "v=0\r\n"
+		 << "o=caller 3102 279 IN IP4 127.0.0.1\r\n"
+		 << "s=Talk\r\n"
+		 << "c=IN IP4 127.0.0.1\r\n"
+		 << "t=0 0\r\n"
+		 << "m=audio 7078 RTP/AVP 0 8\r\n"
+		 << "a=rtpmap:0 PCMU/8000\r\n"
+		 << "a=rtpmap:8 PCMA/8000\r\n";
+
+	// The 'Route' URI is not a SIP URI: its url_host is null.
+	stringstream request{};
+	request << "INVITE sip:callee@sip.example.org SIP/2.0\r\n"
+			<< "Route: <tel:+33123456789>\r\n"
+			<< "Via: SIP/2.0/TCP 127.0.0.1:"s + proxy.getFirstPort() + ";branch=z9hG4bKQFeeH7Syv10rD\r\n"
+			<< "From: <sip:caller@sip.example.org>;tag=stub-from-tag\r\n"
+			<< "To: <sip:callee@sip.example.org>\r\n"
+			<< "Call-ID: stub-call-id\r\n"
+			<< "CSeq: 22 INVITE\r\n"
+			<< "Contact: <sip:caller@sip.example.org>\r\n"
+			<< "Content-Type: application/sdp\r\n"
+			<< "Content-Length: " << body.str().size() << "\r\n\r\n"
+			<< body.str();
+
+	auto* pri = proxy.getFirstTransport(AF_INET);
+	auto ev = make_unique<RequestSipEvent>(proxy.getAgent(), make_shared<MsgSip>(0, request.str()), tport_ref(pri));
+
+	ev = module->onRequest(std::move(ev));
+	BC_HARD_ASSERT(ev != nullptr);
+}
+
 TestSuite _{
     "MediaRelay",
     {
@@ -855,6 +898,7 @@ TestSuite _{
         CLASSY_TEST(responseWithoutFromTag),
         CLASSY_TEST(answerWithEmptyRtcpAttribute),
         CLASSY_TEST(bypassedWhenOfferContainsRelayCandidates),
+        CLASSY_TEST(requestWithOpaqueSchemeRoute),
     },
 };
 

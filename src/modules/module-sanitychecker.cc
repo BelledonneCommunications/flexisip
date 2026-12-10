@@ -67,6 +67,14 @@ void ModuleSanityChecker::checkHeaders(sip_t* sip) {
 			THROW_LINE(InvalidRequestError, "invalid contact header");
 		}
 	}
+	for (sip_route_t* route = sip->sip_route; route != nullptr; route = route->r_next) {
+		sofiasip::Url urlRoute{route->r_url};
+		auto routeParsingError = SipUri::hasParsingError(urlRoute);
+		if (routeParsingError) {
+			THROW_LINE(InvalidRequestError,
+			           "invalid URI in route header [" + urlRoute.str() + "]: " + routeParsingError.value());
+		}
+	}
 }
 
 ModuleInfo<ModuleSanityChecker> ModuleSanityChecker::sInfo(
