@@ -71,8 +71,7 @@ private:
 struct MasqueradeContextPair {
 	MasqueradeContextPair(const std::shared_ptr<SdpMasqueradeContext>& offerer,
 	                      const std::shared_ptr<SdpMasqueradeContext>& offered)
-	    : mOfferer(offerer), mOffered(offered) {
-	}
+	    : mOfferer(offerer), mOffered(offered) {}
 	std::shared_ptr<SdpMasqueradeContext> mOfferer;
 	std::shared_ptr<SdpMasqueradeContext> mOffered;
 	bool valid() const {
@@ -120,6 +119,7 @@ public:
 	void addMediaAttribute(sdp_media_t* mline, const char* name, const char* value);
 	bool hasMediaAttribute(sdp_media_t* mline, const char* name);
 	bool hasIceCandidate(sdp_media_t* mline, const std::string& addr, int port);
+	bool hasIceRelayCandidates() const;
 	int update(msg_t* msg, sip_t* sip);
 	void setPtime(int ptime);
 	virtual ~SdpModifier();

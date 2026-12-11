@@ -284,6 +284,7 @@ void MediaRelay::onUnload() {
 
 bool MediaRelay::processNewInvite(const shared_ptr<RelayedCall>& c,
                                   const shared_ptr<OutgoingTransaction>& transaction,
+                                  const shared_ptr<SdpModifier>& m,
                                   RequestSipEvent& ev) {
 	sip_t* sip = ev.getMsgSip()->getSip();
 	msg_t* msg = ev.getMsgSip()->getMsg();
@@ -293,7 +294,6 @@ bool MediaRelay::processNewInvite(const shared_ptr<RelayedCall>& c,
 		return false;
 	}
 	c->updateActivity();
-	shared_ptr<SdpModifier> m = SdpModifier::createFromSipMsg(ev.getMsgSip()->getHome(), sip, mSdpMangledParam);
 	if (m == NULL) {
 		LOGD << "Invalid SDP";
 		return false;
@@ -424,6 +424,15 @@ unique_ptr<RequestSipEvent> MediaRelay::onRequest(unique_ptr<RequestSipEvent>&& 
 		return std::move(ev);
 	}
 
+	// Parse the SDP once and for all, so that it can be checked before engaging the media relay and then re-used
+	// for the actual processing.
+	auto sdpModifier = SdpModifier::createFromSipMsg(ev->getMsgSip()->getHome(), ev->getSip(), mSdpMangledParam);
+	if (sdpModifier && sdpModifier->hasIceRelayCandidates()) {
+		// The offer already contains relay candidates, skip the media relay.
+		LOGD << "Offer already contains relay candidates; the media relay is not activated";
+		return std::move(ev);
+	}
+
 	// Force stateful mode to store the RelayedCall context.
 	incomingTransaction = ev->createIncomingTransaction();
 	auto outgoingTransaction = ev->createOutgoingTransaction();
@@ -444,7 +453,7 @@ unique_ptr<RequestSipEvent> MediaRelay::onRequest(unique_ptr<RequestSipEvent>&& 
 		configureContext(relayedCall);
 	}
 
-	if (processNewInvite(relayedCall, outgoingTransaction, *ev)) {
+	if (processNewInvite(relayedCall, outgoingTransaction, sdpModifier, *ev)) {
 		// Be in the record-route
 		module_toolbox::addRecordRouteIncoming(getAgent(), *ev);
 		if (newContext) mCalls->store(relayedCall);

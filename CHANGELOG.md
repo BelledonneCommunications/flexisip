@@ -99,6 +99,7 @@ Group changes to describe their impact on the project, as follows:
   - **Registrar:** Resolved a crash when resolving static-record aliases.
   - **Forward:** Routing mid-dialog requests intended to a GRUU address could fail because the "fs-proxy-id" was not
     taken into account.
+  - **MediaRelay:** The media relay is skipped when the received offer already contains ICE relay candidates.
 - **B2BUA/SIP-Bridge:** In some situations, REFER requests could not be correctly translated from the internal domain
   to the external domain and vice-versa.
 - **AuthOpenIdConnect:** Expired certificates provided by the authorization server were not rejected.

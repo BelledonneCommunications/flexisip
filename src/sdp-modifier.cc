@@ -710,6 +710,21 @@ bool SdpModifier::hasIceCandidate(sdp_media_t* mline, const string& addr, int po
 	return false;
 }
 
+bool SdpModifier::hasIceRelayCandidates() const {
+	for (auto mline = mSession->sdp_media; mline != NULL; mline = mline->m_next) {
+		if (mline->m_port == 0) continue; // case of a declined or removed stream
+
+		sdp_attribute_t* candidate = mline->m_attributes;
+		while ((candidate = sdp_attribute_find(candidate, "candidate")) != nullptr) {
+			if (candidate->a_value != nullptr) {
+				if (string(candidate->a_value).find("typ relay") != string::npos) return true;
+			}
+			candidate = candidate->a_next;
+		}
+	}
+	return false;
+}
+
 void SdpModifier::addAttribute(const char* name, const char* value) {
 	sdp_attribute_t* a = (sdp_attribute_t*)su_alloc(mHome, sizeof(sdp_attribute_t));
 	memset(a, 0, sizeof(*a));

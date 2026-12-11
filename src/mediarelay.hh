@@ -54,6 +54,7 @@ private:
 	void createServers();
 	bool processNewInvite(const std::shared_ptr<RelayedCall>& c,
 	                      const std::shared_ptr<OutgoingTransaction>& transaction,
+	                      const std::shared_ptr<SdpModifier>& sdpModifier,
 	                      RequestSipEvent& ev);
 	void processResponseWithSDP(const std::shared_ptr<RelayedCall>& c,
 	                            const std::shared_ptr<OutgoingTransaction>& transaction,
