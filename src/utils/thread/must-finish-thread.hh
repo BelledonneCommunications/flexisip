@@ -31,10 +31,8 @@ namespace flexisip {
  */
 class MustFinishThread {
 public:
-	MustFinishThread() {
-	}
-	explicit MustFinishThread(std::thread&& t) : mThread(std::move(t)) {
-	}
+	MustFinishThread() {}
+	explicit MustFinishThread(std::thread&& t) : mThread(std::move(t)) {}
 	~MustFinishThread() {
 		finish();
 	}
@@ -50,7 +48,13 @@ private:
 
 	void finish() {
 		if (mThread.joinable()) {
-			mThread.join();
+			if (mThread.get_id() == std::this_thread::get_id()) {
+				// The wrapped thread is destroying its own owner: the thread body holds the last reference
+				// on an object owning this wrapper. Joining would deadlock on ourselves.
+				mThread.detach();
+			} else {
+				mThread.join();
+			}
 		}
 	}
 };
