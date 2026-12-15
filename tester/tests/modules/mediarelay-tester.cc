@@ -882,6 +882,21 @@ void requestWithOpaqueSchemeRoute() {
 	BC_HARD_ASSERT(ev != nullptr);
 }
 
+/*
+ * The public hostname of the proxy does not resolve, but the transport can bind thanks to a numeric 'maddr'.
+ * The 'rtp-bind-address' is left at its default (wildcard addresses).
+ * The server must refuse to start because force-public-ip-for-sdp-masquerading is set.
+ */
+void serverDoesNotStartIfPublicAddressIsUnresolvable() {
+	Server server({
+		{"global/transports", "sip:pbx.test:0;maddr=127.0.0.1"},
+		{"module::MediaRelay/enabled", "true"},
+		{"module::MediaRelay/force-public-ip-for-sdp-masquerading", "true"},
+	});
+
+	BC_ASSERT_THROWN(server.start(), BadConfiguration);
+}
+
 TestSuite _{
     "MediaRelay",
     {
@@ -899,6 +914,7 @@ TestSuite _{
         CLASSY_TEST(answerWithEmptyRtcpAttribute),
         CLASSY_TEST(bypassedWhenOfferContainsRelayCandidates),
         CLASSY_TEST(requestWithOpaqueSchemeRoute),
+        CLASSY_TEST(serverDoesNotStartIfPublicAddressIsUnresolvable),
     },
 };
 

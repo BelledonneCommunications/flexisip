@@ -248,6 +248,11 @@ void MediaRelay::onLoad(const GenericStruct* modconf) {
 	mMaxRelayedEarlyMedia = modconf->get<ConfigInt>("max-early-media-per-call")->read();
 	mForceRelayForNonIceTargets = modconf->get<ConfigBoolean>("force-relay-for-non-ice-targets")->read();
 	mUsePublicIpForSdpMasquerading = modconf->get<ConfigBoolean>("force-public-ip-for-sdp-masquerading")->read();
+	if (mUsePublicIpForSdpMasquerading && mAgent->getResolvedPublicIp() == "0.0.0.0"s) {
+		// We cannot start the MediaRelay if we want to force the public IP but don't have one.
+		throw BadConfiguration{"force-public-ip-for-sdp-masquerading is set but the default public address of the server could not be resolved. "
+						 "If you need this option, please check your global/transports configuration."};
+	}
 	mInactivityPeriod = chrono::duration_cast<chrono::seconds>(
 	                        modconf->get<ConfigDuration<chrono::seconds>>("inactivity-period")->read())
 	                        .count();
