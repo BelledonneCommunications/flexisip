@@ -53,7 +53,7 @@ public:
 		sendRequest(restClient);
 
 		BcAssert asserter{[this] { mRoot.step(1ms); }};
-		BC_HARD_ASSERT_TRUE(asserter.wait([this] { return mRequestReceived; }));
+		asserter.wait([this] { return mRequestReceived; }).hard_assert_passed();
 
 		httpMock.forceCloseServer();
 		mRoot.step(10ms); // needed to acknowledge mock server closing

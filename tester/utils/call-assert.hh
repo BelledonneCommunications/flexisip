@@ -86,7 +86,7 @@ public:
 			           [&info] {
 			               for (const auto& [call, state, _mediaState, _videoEnabled] : info) {
 				               if (state != std::nullopt) {
-					               FAIL_IF(!call.assertOnState(*state));
+					               FAIL_IF(!call.assertOnState(*state).passed());
 				               }
 			               }
 			               return ASSERTION_PASSED();
@@ -116,7 +116,7 @@ public:
 					continue;
 				}
 				for (const auto& [type, status] : *mediaState) {
-					FAIL_IF(!assertOnMediaState(call, type, status));
+					FAIL_IF(!assertOnMediaState(call, type, status).passed());
 				}
 			}
 			return ASSERTION_PASSED();

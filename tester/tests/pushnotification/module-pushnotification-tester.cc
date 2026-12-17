@@ -715,14 +715,14 @@ public:
 			BC_HARD_ASSERT(pushClient->getRingingPNCount() <= 1);
 			return pushClient->getRingingPNCount() == 1 ? ASSERTION_PASSED() : ASSERTION_CONTINUE();
 		});
-		BC_HARD_ASSERT(ringingPushSent);
+		ringingPushSent.hard_assert_passed();
 
 		SLOGI << "Canceling the current call";
 		call->terminate();
 		auto callReleased = CoreAssert{mAgent, core1, core2}.wait([&call]() {
 			return call->getState() == linphone::Call::State::Released ? ASSERTION_PASSED() : ASSERTION_CONTINUE();
 		});
-		BC_HARD_ASSERT(callReleased);
+		callReleased.hard_assert_passed();
 		BC_HARD_ASSERT_CPP_EQUAL(pushClient->getFinalPNSendingFailureCount(), 1);
 
 		// Workaround: register core2 again in order to avoid assertion failure on core2 destruction.

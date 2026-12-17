@@ -325,6 +325,24 @@ public:
 	}
 
 	/**
+	 * Wait a short time and check that this client did NOT receive a call in
+	 * linphone::Call::State::IncomingReceived.
+	 *
+	 * @param[in] asserter asserter
+	 *
+	 * @return passed if no call was received
+	 *
+	 * @deprecated Please prefer antoher way to do your test, checking that something did not happen is not a good
+	 * practice.
+	 */
+	[[nodiscard]] AssertionResult hasNotReceivedCall(const BcAssert<>& asserter) const {
+		return asserter.forceIterateThenAssert(10, kExpectedFailureWaitTimeout, [this] {
+			const auto& call = mCore->getCurrentCall();
+			return LOOP_ASSERTION(call == nullptr || call->getState() != linphone::Call::State::IncomingReceived);
+		});
+	}
+
+	/**
 	 * Iterate and evaluates whether this client is in linphone::RegistrationState::Ok or not.
 	 *
 	 * @param[in] asserter asserter

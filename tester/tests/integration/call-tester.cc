@@ -89,15 +89,15 @@ public:
 		// Assert all clients registered without issue.
 		for (const auto& calleeDevice : calleeDevices) {
 			BC_HARD_ASSERT(calleeDevice != nullptr);
-			BC_HARD_ASSERT_TRUE(calleeDevice->isRegistered(asserter));
+			calleeDevice->isRegistered(asserter).hard_assert_passed();
 		}
 		for (const auto& callerDevice : callerDevices) {
 			BC_HARD_ASSERT(callerDevice != nullptr);
-			BC_HARD_ASSERT_TRUE(callerDevice->isRegistered(asserter));
+			callerDevice->isRegistered(asserter).hard_assert_passed();
 		}
 		for (const auto& calleeIdleDevice : calleeIdleDevices) {
 			BC_HARD_ASSERT(calleeIdleDevice != nullptr);
-			BC_HARD_ASSERT_TRUE(calleeIdleDevice->isRegistered(asserter));
+			calleeIdleDevice->isRegistered(asserter).hard_assert_passed();
 			calleeIdleDevice->disconnect();
 		}
 	}
@@ -124,7 +124,7 @@ CallTestContext&& basicCallTemplate(CallTestContext&& ctx) {
 
 	// Assert that every callee received the call, then choose a device to answer the call.
 	for (const auto& calleeDevice : ctx.calleeDevices) {
-		BC_HARD_ASSERT_TRUE(calleeDevice->hasReceivedCallFrom(*ctx.callerDevices.front(), ctx.asserter));
+		calleeDevice->hasReceivedCallFrom(*ctx.callerDevices.front(), ctx.asserter).hard_assert_passed();
 		auto calleeCall = calleeDevice->getCurrentCall();
 		BC_HARD_ASSERT(calleeCall.has_value());
 

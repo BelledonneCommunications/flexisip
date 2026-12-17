@@ -395,7 +395,7 @@ void early_media_video_sendrecv_takeover() {
 
 	auto doorCall = callBuilder.call(appUri);
 	BC_HARD_ASSERT(doorCall.has_value());
-	BC_HARD_ASSERT_TRUE(appExtension.hasReceivedCallFrom(doorBell, asserter));
+	appExtension.hasReceivedCallFrom(doorBell, asserter).hard_assert_passed();
 	auto appExtCall = appExtension.getCurrentCall();
 	BC_HARD_ASSERT(appExtCall.has_value());
 	appExtCall->acceptEarlyMedia();
@@ -416,7 +416,7 @@ void early_media_video_sendrecv_takeover() {
 	 * Test that a second 183 Session Progress takes the SendRecv stream from the app extension
 	 */
 
-	BC_HARD_ASSERT_TRUE(app.hasReceivedCallFrom(doorBell, asserter));
+	app.hasReceivedCallFrom(doorBell, asserter).hard_assert_passed();
 	const auto appCall = app.getCurrentCall().value();
 	appCall.acceptEarlyMedia();
 
@@ -454,8 +454,8 @@ void early_media_bidirectional_video() {
 
 	auto callerCall = callBuilder.call(callee);
 	BC_HARD_ASSERT(callerCall.has_value());
-	BC_HARD_ASSERT_TRUE(calleePhone.hasReceivedCallFrom(caller, asserter));
-	BC_HARD_ASSERT_TRUE(calleeLaptop.hasReceivedCallFrom(caller, asserter));
+	calleePhone.hasReceivedCallFrom(caller, asserter).hard_assert_passed();
+	calleeLaptop.hasReceivedCallFrom(caller, asserter).hard_assert_passed();
 	auto calleePhoneCall = calleePhone.getCurrentCall();
 	BC_HARD_ASSERT(calleePhoneCall.has_value());
 	auto calleeLaptopCall = calleeLaptop.getCurrentCall();
@@ -549,7 +549,7 @@ void updateIpFamilyOnReInvite() {
 	CoreAssert asserter(caller, callee, server);
 
 	auto callerCall = caller.invite(callee);
-	BC_HARD_ASSERT_TRUE(callee.hasReceivedCallFrom(caller, asserter));
+	callee.hasReceivedCallFrom(caller, asserter).hard_assert_passed();
 
 	const auto calleeCall = callee.getCurrentCall();
 	std::ignore = calleeCall->accept();

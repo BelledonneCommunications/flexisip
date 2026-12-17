@@ -702,8 +702,8 @@ void authenticatedConnectionWithRedis() {
 	});
 	if (std::get<1>(auth) == FailureExpected::No) {
 		result.assert_passed();
-	} else if (result) {
-		SLOGE << __FUNCTION__ << " test unexpectedly passed!";
+	} else if (result.passed()) {
+		BC_FAIL("authenticatedConnectionWithRedis unexpectedly passed");
 	}
 }
 

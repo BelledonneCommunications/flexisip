@@ -48,7 +48,7 @@ AssertionResult ClientCall::assertOnState(linphone::Call::State state) const {
 }
 
 AssertionResult ClientCall::assertOnState(linphone::Call::State state, linphone::MediaDirection audio) const {
-	FAIL_IF(!assertOnState(state));
+	FAIL_IF(!assertOnState(state).passed());
 	FAIL_IF(getAudioDirection() != audio);
 	return ASSERTION_PASSED();
 }
@@ -56,8 +56,8 @@ AssertionResult ClientCall::assertOnState(linphone::Call::State state, linphone:
 AssertionResult ClientCall::assertOnState(linphone::Call::State state,
                                           linphone::MediaDirection audio,
                                           linphone::MediaDirection video) const {
-	FAIL_IF(!assertOnState(state, audio));
-	FAIL_IF(getAudioDirection() != video);
+	FAIL_IF(!assertOnState(state, audio).passed());
+	FAIL_IF(getVideoDirection() != video);
 	return ASSERTION_PASSED();
 }
 

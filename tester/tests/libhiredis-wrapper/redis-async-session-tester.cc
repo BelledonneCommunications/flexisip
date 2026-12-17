@@ -70,7 +70,7 @@ void commandSession_connectThenSendCommand() {
 	BC_HARD_ASSERT(ready != nullptr);
 	BC_ASSERT_FALSE(ready->connected());
 
-	BC_ASSERT_TRUE(asserter.wait([&connected = listener.connected]() { return connected; }));
+	asserter.wait([&connected = listener.connected]() { return connected; }).assert_passed();
 
 	BC_HARD_ASSERT_CPP_EQUAL(std::get_if<redis::async::Session::Ready>(&session.getState()), ready);
 	BC_HARD_ASSERT(ready->connected());
@@ -82,7 +82,7 @@ void commandSession_connectThenSendCommand() {
 		returned = true;
 	});
 
-	BC_ASSERT_TRUE(asserter.wait([&returned]() { return returned; }));
+	asserter.wait([&returned]() { return returned; }).assert_passed();
 }
 
 void commandSession_cleanDisconnectFinishesPendingCommands() {
@@ -91,7 +91,7 @@ void commandSession_cleanDisconnectFinishesPendingCommands() {
 	redis::async::Session session{{}, SoftPtr<redis::async::SessionListener>::fromObjectLivingLongEnough(listener)};
 	auto* ready = std::get_if<redis::async::Session::Ready>(&SUITE_SCOPE->connect(session));
 	BC_HARD_ASSERT(ready != nullptr);
-	BC_ASSERT_TRUE(asserter.wait([&connected = listener.connected]() { return connected; }));
+	asserter.wait([&connected = listener.connected]() { return connected; }).assert_passed();
 	BC_HARD_ASSERT_CPP_EQUAL(std::get_if<redis::async::Session::Ready>(&session.getState()), ready);
 	BC_HARD_ASSERT(ready->connected());
 	bool returned = false;
@@ -105,7 +105,7 @@ void commandSession_cleanDisconnectFinishesPendingCommands() {
 
 	BC_ASSERT_TRUE(std::holds_alternative<redis::async::Session::Disconnecting>(session.disconnect()));
 	BC_ASSERT_TRUE(std::holds_alternative<redis::async::Session::Disconnecting>(session.getState()));
-	BC_ASSERT_TRUE(asserter.wait([&returned]() { return returned; }));
+	asserter.wait([&returned]() { return returned; }).assert_passed();
 	BC_ASSERT_TRUE(std::holds_alternative<redis::async::Session::Disconnected>(session.getState()));
 }
 
@@ -124,7 +124,7 @@ void commandSession_earlyCommand() {
 		returned = true;
 	});
 
-	BC_ASSERT_TRUE(asserter.wait([&returned]() { return returned; }));
+	asserter.wait([&returned]() { return returned; }).assert_passed();
 	BC_ASSERT(ready->connected());
 }
 
@@ -175,7 +175,7 @@ void commandSession_exceptionInCallback() {
 		returned = true;
 		throw std::runtime_error{"woops"};
 	});
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&returned]() { return returned; }));
+	SUITE_SCOPE->asserter.wait([&returned]() { return returned; }).assert_passed();
 
 	// Did not crash
 }
@@ -202,7 +202,7 @@ void subscriptionsSession_exceptionInCallback() {
 		called = true;
 		throw std::runtime_error{"woopsie"};
 	});
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&called]() { return called; }));
+	SUITE_SCOPE->asserter.wait([&called]() { return called; }).assert_passed();
 
 	// Did not crash
 }
@@ -229,16 +229,16 @@ void subscriptionsSession_autoReSub() {
 		if (type != "message") return;
 		payload = EXPECT_VARIANT(redis::reply::String).in(array[2]);
 	});
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&subscribed]() { return subscribed; }));
+	SUITE_SCOPE->asserter.wait([&subscribed]() { return subscribed; }).assert_passed();
 	commands->command({"PUBLISH", topic, "first payload"}, {});
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&payload]() { return !payload.empty(); }));
+	SUITE_SCOPE->asserter.wait([&payload]() { return !payload.empty(); }).assert_passed();
 
 	BC_ASSERT_CPP_EQUAL(payload, "first payload");
 
 	// Publish again within the same session
 	payload = "";
 	commands->command({"PUBLISH", topic, "second payload"}, {});
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&payload]() { return !payload.empty(); }));
+	SUITE_SCOPE->asserter.wait([&payload]() { return !payload.empty(); }).assert_passed();
 
 	BC_ASSERT_CPP_EQUAL(payload, "second payload");
 
@@ -248,9 +248,9 @@ void subscriptionsSession_autoReSub() {
 	BC_ASSERT_TRUE(std::holds_alternative<redis::async::Session::Disconnected>(subscriptionsSession.disconnect()));
 	subscriptions = std::get_if<decltype(subscriptionsSession)::Ready>(&SUITE_SCOPE->connect(subscriptionsSession));
 	BC_HARD_ASSERT(subscriptions != nullptr);
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&subscribed]() { return subscribed; }));
+	SUITE_SCOPE->asserter.wait([&subscribed]() { return subscribed; }).assert_passed();
 	commands->command({"PUBLISH", topic, "third payload"}, {});
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&payload]() { return !payload.empty(); }));
+	SUITE_SCOPE->asserter.wait([&payload]() { return !payload.empty(); }).assert_passed();
 
 	BC_ASSERT_CPP_EQUAL(payload, "third payload");
 }
@@ -265,7 +265,7 @@ void subscriptionsSession_subscriptionFreedOnUnsubscribe() {
 	const auto capturedData = std::make_shared<std::nullptr_t>();
 	BC_ASSERT_CPP_EQUAL(capturedData.use_count(), 1);
 	subscriptions[topic].subscribe([&subscribed, capturedData](auto, auto) { subscribed = true; });
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&subscribed]() { return subscribed; }));
+	SUITE_SCOPE->asserter.wait([&subscribed]() { return subscribed; }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(subscriptions.size(), 1);
 	BC_ASSERT_CPP_EQUAL(capturedData.use_count(), 2);
 
@@ -275,7 +275,7 @@ void subscriptionsSession_subscriptionFreedOnUnsubscribe() {
 		subscription.unsubscribe();
 	}
 
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&subscriptions]() { return !subscriptions[topic].subscribed(); }));
+	SUITE_SCOPE->asserter.wait([&subscriptions]() { return !subscriptions[topic].subscribed(); }).assert_passed();
 	BC_ASSERT_CPP_EQUAL(subscriptions.size(), 0);
 	BC_ASSERT_CPP_EQUAL(capturedData.use_count(), 1);
 }
@@ -293,7 +293,7 @@ void subscriptionsSession_ping() {
 	};
 
 	subsReady->ping(pingCb);
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&called]() { return called; }));
+	SUITE_SCOPE->asserter.wait([&called]() { return called; }).assert_passed();
 
 	bool subscribed = false;
 	subsReady->subscriptions()["flexisip/ping"].subscribe([&subscribed](auto, auto reply) {
@@ -301,11 +301,11 @@ void subscriptionsSession_ping() {
 		if (std::holds_alternative<redis::reply::Disconnected>(reply)) return;
 		subscribed = true;
 	});
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&subscribed]() { return subscribed; }));
+	SUITE_SCOPE->asserter.wait([&subscribed]() { return subscribed; }).assert_passed();
 
 	called = false;
 	subsReady->ping(pingCb);
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&called]() { return called; }));
+	SUITE_SCOPE->asserter.wait([&called]() { return called; }).assert_passed();
 }
 
 namespace {

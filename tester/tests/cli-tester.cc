@@ -410,7 +410,7 @@ void flexisipCliDotPy() {
 		BC_ASSERT(StringUtils::startsWith(uid, "fs-cli-gen"));
 
 		regDb.fetch(SipUri(aor4), listener);
-		BC_HARD_ASSERT(asserter.wait([&record = listener->mRecord] { return !!record; }));
+		asserter.wait([&record = listener->mRecord] { return !!record; }).hard_assert_passed();
 
 		const auto& fetchedContacts = listener->mRecord->getExtendedContacts();
 		BC_HARD_ASSERT_CPP_EQUAL(fetchedContacts.size(), 1);

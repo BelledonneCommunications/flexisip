@@ -133,7 +133,7 @@ void mContext_should_be_checked_on_serializeAndSendToRedis() {
 	RegistrarDbRedisAsync::forceDisconnectForTest(registrarBackend);
 
 	// The bind() ends in error, but there should be no segfault
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&finished = listener->finished] { return finished; }));
+	SUITE_SCOPE->asserter.wait([&finished = listener->finished] { return finished; }).assert_passed();
 }
 
 void auto_connect_on_command() {
@@ -148,7 +148,7 @@ void auto_connect_on_command() {
 	registrar.fetch(SipUri("sip:redis-auto-connect@example.org"), nullptr);
 
 	// Automatically reconnected to call the command
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&registrar] { return registrar.isWritable(); }));
+	SUITE_SCOPE->asserter.wait([&registrar] { return registrar.isWritable(); }).assert_passed();
 }
 
 void bindRetryOnBrokenConnection() {
@@ -200,18 +200,18 @@ void bindRetryOnBrokenConnection() {
 			keyFetched = true;
 		});
 	}
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&subscribed] { return subscribed; }));
+	SUITE_SCOPE->asserter.wait([&subscribed] { return subscribed; }).assert_passed();
 
 	registrar.bind(SipUri(aor), sip_contact_make(home.home(), aor), bindParams, listener);
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&keyFetched] { return keyFetched; }));
+	SUITE_SCOPE->asserter.wait([&keyFetched] { return keyFetched; }).assert_passed();
 	// Break connection
 	SUITE_SCOPE->redis.restart();
 
 	// Let the Registrar notice
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&registrarBackend] { return !registrarBackend->isConnected(); }));
+	SUITE_SCOPE->asserter.wait([&registrarBackend] { return !registrarBackend->isConnected(); }).assert_passed();
 	// Wait for the server to be up again
 	SUITE_SCOPE->redis.port();
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&record = listener->mRecord] { return record != nullptr; }));
+	SUITE_SCOPE->asserter.wait([&record = listener->mRecord] { return record != nullptr; }).assert_passed();
 }
 
 void subscribeToKeyExpiration() {
@@ -233,7 +233,7 @@ void subscribeToKeyExpiration() {
 		BC_ASSERT_STRING_EQUAL(reply->str, "OK");
 	}
 	registrar.subscribe(topic, listener);
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&registrar, &topic] {
+	SUITE_SCOPE->asserter.wait([&registrar, &topic] {
 		const auto& registrarBackend = dynamic_cast<const RegistrarDbRedisAsync&>(registrar.getRegistrarBackend());
 		const auto* subSession = registrarBackend.getRedisClient().getSubSessionIfReady();
 		if (!subSession) return false;
@@ -242,7 +242,7 @@ void subscribeToKeyExpiration() {
 
 		const auto entry = subscriptions[topic.asString()];
 		return entry.subscribed() && !entry.isFresh();
-	}));
+	}).assert_passed();
 
 	// SET a key expiring in 20ms
 	const auto reply = ctx.command("SET %s 'stub-payload' PX 20", topic.toRedisKey().c_str());
@@ -266,11 +266,11 @@ void periodic_replication_check() {
 	                        ->get<GenericStruct>("module::Registrar")
 	                        ->get<ConfigDuration<std::chrono::seconds>>("redis-slave-check-period")
 	                        ->read();
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.wait([&registrar] { return registrar.isWritable(); }));
+	SUITE_SCOPE->asserter.wait([&registrar] { return registrar.isWritable(); }).assert_passed();
 	registrar.addStateListener(connectionListener);
 
-	BC_ASSERT_TRUE(SUITE_SCOPE->asserter.waitUntil(
-	    reCheckDelay + 1s, [&reCheckDone = connectionListener->called] { return reCheckDone; }));
+	SUITE_SCOPE->asserter.waitUntil(
+	    reCheckDelay + 1s, [&reCheckDone = connectionListener->called] { return reCheckDone; }).assert_passed();
 
 	BC_ASSERT(connectionListener->successful);
 }
@@ -316,10 +316,10 @@ void no_perm_to_subscribe() {
 		return reply->integer;
 	};
 
-	// The registrar could not subscribe, so there is no one to receive PUBLISHes
-	const auto& someSubscriberReceivedIt =
-	    SUITE_SCOPE->asserter.forceIterateThenAssert(4, 100ms, [&publish] { return LOOP_ASSERTION(0 < publish()); });
-	BC_ASSERT_FALSE(someSubscriberReceivedIt);
+	// The registrar could not subscribe, so there is no one to receive PUBLISHes.
+	SUITE_SCOPE->asserter
+	    .forceIterateThenAssert(4, 100ms, [&publish] { return LOOP_ASSERTION(publish() == 0); })
+	    .assert_passed();
 
 	{ // Restore SUBSCRIBE commands
 		const auto reply = ctx.command("ACL SETUSER default +subscribe");
@@ -391,7 +391,7 @@ void connection_failure() {
 	BC_ASSERT(registrarBackend.connect() != std::nullopt);
 
 	registrar.fetch(SipUri("sip:connection-failure@example.org"), listener);
-	BC_ASSERT_TRUE(asserter.wait([&finished = listener->finished] { return finished; }));
+	asserter.wait([&finished = listener->finished] { return finished; }).assert_passed();
 
 	// Test error on context initialisation
 	RegistrarDbRedisAsync::forceDisconnectForTest(registrarBackend);
@@ -401,7 +401,7 @@ void connection_failure() {
 
 	BC_ASSERT(registrarBackend.connect() == std::nullopt);
 	registrar.fetch(SipUri("sip:connection-failure@example.org"), listener);
-	BC_ASSERT_TRUE(asserter.wait([&finished = listener->finished] { return finished; }));
+	asserter.wait([&finished = listener->finished] { return finished; }).assert_passed();
 }
 
 TestSuite edgeCases("RegistrarDbRedis-EdgeCases",

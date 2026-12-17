@@ -904,10 +904,10 @@ void globalOrderTest() {
 
 	SLOGD << "Step 4: Client REGISTER, then receive message";
 	receiverClient.reconnect();
-	BC_ASSERT_TRUE(asserter.wait([&receiverClient, &messageSent] {
+	asserter.wait([&receiverClient, &messageSent] {
 		return receiverClient.getAccount()->getState() == RegistrationState::Ok &&
 		       (uint)receiverClient.getCore()->getUnreadChatMessageCount() == messageSent;
-	}));
+	}).assert_passed();
 
 	SLOGD << "Step 5: Check messages order";
 	auto messages = receiverClient.getChatMessages();

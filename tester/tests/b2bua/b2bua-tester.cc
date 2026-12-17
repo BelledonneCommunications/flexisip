@@ -344,7 +344,7 @@ void usesAORButNotContact() {
 
 	CoreAssert asserter{server, caller, intended};
 	intended.hasReceivedCallFrom(caller, asserter).assert_passed();
-	BC_ASSERT(!unexpected.hasReceivedCallFrom(caller, asserter));
+	unexpected.hasNotReceivedCall(asserter).assert_passed();
 }
 
 /**

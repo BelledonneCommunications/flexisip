@@ -192,8 +192,7 @@ wrongpassword@auth.provider1.com md5:! ;
 	ExternalClient other_phone = builder.setPassword("RPtTmGH75GWku6bF").build("sip:+39067864963@auth.provider1.com");
 	const auto invite = other_intercom.invite(other_phone);
 	BC_ASSERT_PTR_NOT_NULL(invite);
-	BC_ASSERT_FALSE(other_phone.hasReceivedCallFrom(
-	    other_intercom, CoreAssert{server, other_intercom.getCore(), other_phone.getCore()}));
+	other_phone.hasNotReceivedCall(CoreAssert{server, other_intercom.getCore(), other_phone.getCore()}).assert_passed();
 
 	const auto info = sipBridge.handleCommand("SIP_BRIDGE", vector<string>{"INFO"});
 	auto parsed = nlohmann::json::parse(info);

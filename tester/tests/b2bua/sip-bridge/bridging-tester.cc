@@ -136,8 +136,9 @@ void oneProviderOneLine() {
 	auto unmatched_phone = ExternalClient("sip:+33937999152@sip.provider1.com", server->getAgent());
 	auto invite = intercom.invite(unmatched_phone);
 	if (!BC_ASSERT_PTR_NOT_NULL(invite)) return;
-	BC_ASSERT_FALSE(unmatched_phone.hasReceivedCallFrom(
-	    intercom, CoreAssert{server, intercom.getCore(), unmatched_phone.getCore()}));
+	// The unmatched phone must NOT receive the call.
+	unmatched_phone.hasNotReceivedCall(CoreAssert{server, intercom.getCore(), unmatched_phone.getCore()})
+	    .assert_passed();
 
 	// Happy path
 	auto phone = ExternalClient("sip:+39067362350@sip.provider1.com;user=phone", server->getAgent());
@@ -152,8 +153,8 @@ void oneProviderOneLine() {
 	auto other_phone = ExternalClient("sip:+39064181877@sip.provider1.com", server->getAgent());
 	invite = other_intercom.invite(other_phone);
 	BC_ASSERT_PTR_NOT_NULL(invite);
-	BC_ASSERT_FALSE(other_phone.hasReceivedCallFrom(
-	    other_intercom, CoreAssert{server, other_intercom.getCore(), other_phone.getCore()}));
+	// The other phone must NOT receive the call.
+	other_phone.hasNotReceivedCall(CoreAssert{server, other_intercom.getCore(), other_phone.getCore()}).assert_passed();
 
 	// Line available again
 	phone.endCurrentCall(intercom);
@@ -181,7 +182,7 @@ void loadBalancing() {
 	const string expectedUsername = "+39067362350";
 	auto callee = builder.build("sip:" + expectedUsername + "@sip.company1.com;user=phone");
 	intercom.invite(callee);
-	BC_HARD_ASSERT_TRUE(callee.hasReceivedCallFrom(intercom, CoreAssert{proxy, intercom, callee}));
+	callee.hasReceivedCallFrom(intercom, CoreAssert{proxy, intercom, callee}).hard_assert_passed();
 	const auto call = ClientCall::getLinphoneCall(*callee.getCurrentCall());
 	// For this test, it's okay that this client core isn't configured exactly as that of a B2buaServer
 	const auto& b2buaCore = reinterpret_pointer_cast<B2buaCore>(intercom.getCore());

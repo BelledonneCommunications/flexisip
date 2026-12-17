@@ -35,17 +35,18 @@ struct AssertionResult {
 	const int line;
 	std::string reason;
 
+	// Non-logging check, e.g. for use in conditions.
+	[[nodiscard]] bool passed() const {
+		return reason.empty();
+	}
+
 	// Asserts that the assertion passed. Logs the error otherwise.
 	bool assert_passed() const {
-		return bc_assert(file, line, operator bool(), reason.c_str());
+		return bc_assert(file, line, passed(), reason.c_str());
 	}
 
 	void hard_assert_passed() const {
-		bc_hard_assert(file, line, operator bool(), reason.c_str());
-	}
-
-	operator bool() const { // Assertion is true if and only if there is no failure reason
-		return reason.empty();
+		bc_hard_assert(file, line, passed(), reason.c_str());
 	}
 
 	AssertionResult(const char* const file, const int line, const char* const reason)
@@ -77,6 +78,13 @@ constexpr auto kNoSleep = std::chrono::nanoseconds(0);
  * (where a single iteration takes a long time) keep retrying proportionally longer before giving up.
  */
 constexpr auto kMinimumLoopPer = std::chrono::milliseconds(250);
+
+/**
+ * Short timeout for waits that are expected to fail (e.g. asserting that a client did NOT receive
+ * a call): a failing wait runs for the whole timeout plus a minimum number of loop iterations, so
+ * those waits must stay short to keep the tests fast. Use with forceIterateThenAssert.
+ */
+inline constexpr std::chrono::seconds kExpectedFailureWaitTimeout{1};
 
 /**
  * The minimum duration the BcAssert wait loops iterate for when no explicit timeout is given.
@@ -129,7 +137,7 @@ public:
 	 */
 	template <typename Func>
 	[[nodiscard]] AssertionResult
-	forceIterateThenAssert(const int minIterations, std::chrono::milliseconds minTime, Func condition) {
+	forceIterateThenAssert(const int minIterations, std::chrono::milliseconds minTime, Func condition) const {
 		const auto before = std::chrono::system_clock::now();
 		int iterations = 0;
 		for (; (iterations < minIterations) || (before + minTime > std::chrono::system_clock::now()); ++iterations) {
@@ -137,7 +145,7 @@ public:
 		}
 
 		AssertionResult result = condition();
-		if (!result) {
+		if (!result.passed()) {
 			result.reason += "\n -> Failed after " + std::to_string(iterations) + " iterations and " +
 			                 std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(
 			                                    std::chrono::system_clock::now() - before)
@@ -165,7 +173,7 @@ private:
 			iterateAllOnce();
 
 			AssertionResult result = assertion();
-			if (result) return result;
+			if (result.passed()) return result;
 
 			if (stopCondition(iterations)) {
 				result.reason += "\n -> Still failing after " + std::to_string(iterations) + " iterations and " +

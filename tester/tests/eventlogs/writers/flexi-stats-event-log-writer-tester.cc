@@ -116,7 +116,7 @@ void callStartedAndEnded(std::map<std::string, std::string>& customConfigs) {
 	// expect to received 3 event logs: INVITE, 180 Ringing, 200 OK
 
 	BcAssert asserter{[&proxy] { proxy->getRoot()->step(10ms); }};
-	BC_HARD_ASSERT_TRUE(asserter.wait([&flexiapiServer] { return flexiapiServer->getRequestReceivedCount() == 3; }));
+	asserter.wait([&flexiapiServer] { return flexiapiServer->getRequestReceivedCount() == 3; }).hard_assert_passed();
 
 	const auto startedEvent = flexiapiServer->popRequestReceived();
 	BC_HARD_ASSERT(startedEvent != nullptr);
@@ -176,7 +176,7 @@ void callStartedAndEnded(std::map<std::string, std::string>& customConfigs) {
 
 	tony.endCurrentCall(mike);
 
-	BC_HARD_ASSERT_TRUE(asserter.wait([&flexiapiServer] { return flexiapiServer->getRequestReceivedCount() == 1; }));
+	asserter.wait([&flexiapiServer] { return flexiapiServer->getRequestReceivedCount() == 1; }).hard_assert_passed();
 
 	const auto endedEvent = flexiapiServer->popRequestReceived();
 	BC_ASSERT_CPP_EQUAL(endedEvent->method, "PATCH");

@@ -82,7 +82,7 @@ void getUsersListAppendsListenersToTheBack() {
 	    CompatibilityMode::RFC, 0xdead, transaction, utils.getProvider(), 0xdead, stats, [](const auto&) {},
 	    "SELECT * FROM Users WHERE FromIdentity = :from AND ToIdentity = :to", &connectionPool, &threadPool);
 
-	BC_ASSERT(asserter.wait(
+	asserter.wait(
 	    [&listeners = externalListSubscription->getListeners(), &expectedSipIdentity, &expectedDisplayName]() {
 		    if (listeners.size() < 2) {
 			    return ASSERTION_FAILED("Listeners list has the wrong size");
@@ -95,7 +95,7 @@ void getUsersListAppendsListenersToTheBack() {
 			    FAIL_IF(sipId.get() != expectedSipIdentity);
 		    }
 		    return ASSERTION_PASSED();
-	    }));
+	    }).assert_passed();
 
 	belle_sip_transaction_terminate(reinterpret_cast<belle_sip_transaction*>(transaction));
 }

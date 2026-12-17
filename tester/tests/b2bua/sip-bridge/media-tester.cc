@@ -122,7 +122,7 @@ void overrideSpecialOptions() {
 	// Only incoming calls have a request address, so we need a stand-in client to receive it
 	auto callee = builder.build("sip:unique-pattern@sip.example.com");
 	caller.invite(callee);
-	BC_HARD_ASSERT_TRUE(callee.hasReceivedCallFrom(caller, CoreAssert{proxy, caller, callee}));
+	callee.hasReceivedCallFrom(caller, CoreAssert{proxy, caller, callee}).hard_assert_passed();
 	const auto call = ClientCall::getLinphoneCall(*callee.getCurrentCall());
 	BC_HARD_ASSERT_TRUE(call->getRequestAddress()->asStringUriOnly() != "");
 	const auto& core = b2bua::B2buaCore::create(

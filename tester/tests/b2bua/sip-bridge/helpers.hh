@@ -79,6 +79,13 @@ public:
 	[[nodiscard]] auto hasReceivedCallFrom(const InternalClient& internal, const BcAssert<>& asserter) const {
 		return client.hasReceivedCallFrom(internal.client, asserter);
 	}
+	/**
+	 * @deprecated Please prefer antoher way to do your test, checking that something did not happen is not a good
+	 * practice.
+	 */
+	[[nodiscard]] auto hasNotReceivedCall(const BcAssert<>& asserter) const {
+		return client.hasNotReceivedCall(asserter);
+	}
 
 	auto getCallLog() const {
 		return client.getCallLog();

@@ -1091,7 +1091,7 @@ void portHijackingProtection() {
 		auto candidate = make_unique<Client>("unexpected-callee");
 		candidate->mClient->setBindPort(portUsedByCallee);
 		CoreAssert attemptAsserter{proxy.getRoot()};
-		if (candidate->registerToProxy(proxyUri, attemptAsserter)) {
+		if (candidate->registerToProxy(proxyUri, attemptAsserter).passed()) {
 			unexpectedCallee = std::move(candidate);
 			break;
 		}
@@ -1146,8 +1146,8 @@ void staticRecordsAliasesForkingWithBackend(const map<string, string>& backendCo
 	const auto indoorClient = builder.make(indoorAor);
 
 	CoreAssert asserter{proxy, callerClient, indoorClient};
-	BC_HARD_ASSERT_TRUE(callerClient->isRegistered(asserter));
-	BC_HARD_ASSERT_TRUE(indoorClient->isRegistered(asserter));
+	callerClient->isRegistered(asserter).hard_assert_passed();
+	indoorClient->isRegistered(asserter).hard_assert_passed();
 
 	// The caller invites the aliased AoR, the INVITE must reach the device registered on one of the aliases.
 	// CoreClient::call() asserts that the call is established and running with media exchanged on both ends.
