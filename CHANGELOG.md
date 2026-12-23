@@ -14,7 +14,7 @@ Group changes to describe their impact on the project, as follows:
 | Security       | To invite users to upgrade in case of vulnerabilities                       |
 | Known Issues   | Issues whose fix has not been tested and cannot be included in this release |
 
-## [2.7.0] - Alpha
+## [2.7.0] - Beta
 - **SDK version:** 5.5.41
 
 ### [Added]
